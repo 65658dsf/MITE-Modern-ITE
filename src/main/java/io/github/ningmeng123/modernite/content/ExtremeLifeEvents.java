@@ -35,6 +35,9 @@ import org.slf4j.LoggerFactory;
 @EventBusSubscriber(modid=ModernIte.MOD_ID)
 public final class ExtremeLifeEvents {
     public static final String ANCHOR="modern_ite:resurrection", PENALTY="modern_ite:underworld_penalty";
+    private static final String RESURRECTION_WEAKNESS = "modern_ite:resurrection_weakness_ticks";
+    private static final int RESURRECTION_WEAKNESS_DURATION = 18_000;
+    private static final int RESURRECTION_WEAKNESS_AMPLIFIER = 1;
     private static final int UNDERWORLD_RECOVERY_TICKS = 24_000;
     public static int coreLevel(Player player) {
         ItemStack offhand = player.getOffhandItem();
@@ -51,6 +54,7 @@ public final class ExtremeLifeEvents {
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        tickResurrectionWeakness(player);
         if (player.isSpectator() || player.isCreative()) {
             UnderworldCooldownPayload.sync(player, 0);
             return;
@@ -59,6 +63,21 @@ public final class ExtremeLifeEvents {
         boolean underworld = R196MobSpawning.underworld(player.serverLevel());
         advanceUnderworldFatigue(player, underworld);
         UnderworldCooldownPayload.sync(player, underworldCooldownSeconds(player, underworld));
+    }
+
+    private static void tickResurrectionWeakness(ServerPlayer player) {
+        var data = player.getPersistentData();
+        int remaining = data.getInt(RESURRECTION_WEAKNESS);
+        if (remaining <= 0) return;
+        if (--remaining == 0) {
+            data.remove(RESURRECTION_WEAKNESS);
+            return;
+        }
+        data.putInt(RESURRECTION_WEAKNESS, remaining);
+        var weakness = player.getEffect(MobEffects.WEAKNESS);
+        if (weakness == null || weakness.getAmplifier() < RESURRECTION_WEAKNESS_AMPLIFIER) {
+            player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, remaining, RESURRECTION_WEAKNESS_AMPLIFIER));
+        }
     }
     /** Reuses the existing Extreme counter and its one-day recovery, rather than adding another penalty. */
     public static void advanceUnderworldFatigue(ServerPlayer player,boolean under) {
@@ -101,7 +120,10 @@ public final class ExtremeLifeEvents {
         if(player.serverLevel()!=target||player.position().distanceToSqr(destination)>1.0E-4){player.setHealth(before);return;}
         data.remove(ANCHOR);target.removeBlock(pos,false);event.setCanceled(true);PlayerExperience.setTotal(player,0);
         player.setDeltaMovement(Vec3.ZERO);player.fallDistance=0;player.clearFire();
-        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION,1200,1));player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,600,1));player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,1200,0));player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,18000,1));
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION,1200,1));player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,600,1));player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE,1200,0));
+        // The rescue penalty follows the player independently of the potion effect.
+        data.putInt(RESURRECTION_WEAKNESS, RESURRECTION_WEAKNESS_DURATION);
+        player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RESURRECTION_WEAKNESS_DURATION, RESURRECTION_WEAKNESS_AMPLIFIER));
         player.sendSystemMessage(Component.translatable("message.modern_ite.array_used"));
         if (attacker != null) ExtremeContent.ARRAY_SAVED_FROM_ENTITY.get().trigger(player, attacker, event.getSource());
     }
@@ -153,6 +175,7 @@ public final class ExtremeLifeEvents {
     @SubscribeEvent public static void clone(PlayerEvent.Clone event) {
         var before=event.getOriginal().getPersistentData();var after=event.getEntity().getPersistentData();
         if(before.contains(ANCHOR))after.put(ANCHOR,before.getCompound(ANCHOR).copy());if(before.contains(PENALTY))after.put(PENALTY,before.getCompound(PENALTY).copy());
+        if (before.contains(RESURRECTION_WEAKNESS)) after.putInt(RESURRECTION_WEAKNESS, before.getInt(RESURRECTION_WEAKNESS));
     }
     public static String foreignStrongboxOwner(ServerPlayer player,BlockPos pos) {
         var entity=player.serverLevel().getBlockEntity(pos);

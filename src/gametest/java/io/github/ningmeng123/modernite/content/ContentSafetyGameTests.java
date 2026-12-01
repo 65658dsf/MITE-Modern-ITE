@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.content;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.furnace.FurnaceThermalController;
+import io.github.ningmeng123.mite.survival.DualFoodData;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.LinkedHashMap;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +34,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -72,15 +75,63 @@ public final class ContentSafetyGameTests {
                         "A native travel veto leaves the player in the original world and the death uncanceled");
                 h.assertTrue(player.totalExperience==4321&&target.getBlockState(array).is(ExtremeContent.RESURRECTION.get())
                         &&player.getPersistentData().contains(ExtremeLifeEvents.ANCHOR),"Travel failure keeps every consumable for a retry");
+                h.assertFalse(player.hasEffect(MobEffects.WEAKNESS),"A failed rescue must not apply the weakness penalty");
             }finally{NeoForge.EVENT_BUS.unregister(deny);}
             var rescued=new LivingDeathEvent(player,player.damageSources().generic());ExtremeLifeEvents.resurrect(rescued);
             h.assertTrue(rescued.isCanceled()&&player.serverLevel()==target&&player.getHealth()>0,"The same saved anchor supports an actual cross-world rescue");
             h.assertTrue(player.totalExperience==0&&!player.getPersistentData().contains(ExtremeLifeEvents.ANCHOR)
                     &&target.getBlockState(array).isAir(),"Only a successful rescue consumes the array and all XP");
             h.assertTrue(target.noCollision(player)&&player.fallDistance==0,"The destination fits the player and clears previous falling damage");
+            assertResurrectionWeakness(h, player, 18_000);
             var repeated=new LivingDeathEvent(player,player.damageSources().generic());ExtremeLifeEvents.resurrect(repeated);
             h.assertTrue(!repeated.isCanceled(),"One array cannot rescue twice");
         }h.succeed();
+    }
+
+    @GameTest(template="gear_empty")
+    public static void resurrectionWeaknessSurvivesMilkRespawnAndSaving(GameTestHelper h) {
+        try (Session session = new Session(h)) {
+            ServerPlayer player = session.player;
+            ServerLevel level = h.getLevel();
+            BlockPos array = h.absolutePos(new BlockPos(1, 2, 1));
+            level.setBlockAndUpdate(array.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(array, ExtremeContent.RESURRECTION.get().defaultBlockState());
+            bind(player, level, array);
+            player.hurt(player.damageSources().genericKill(), 1_000F);
+            h.assertTrue(player.isAlive() && level.getBlockState(array).isAir(), "Fatal damage triggers the bound array");
+            assertResurrectionWeakness(h, player, 18_000);
+
+            player.getFoodData().setFoodLevel(0);
+            ((DualFoodData) player.getFoodData()).mite$setNutrition(0);
+            new ItemStack(Items.MILK_BUCKET).finishUsingItem(level, player);
+            h.assertFalse(player.hasEffect(MobEffects.WEAKNESS), "Milk clears the potion effect until the next tick");
+            player.doTick();
+            assertResurrectionWeakness(h, player, 17_999);
+
+            try (Session replacement = new Session(h, "ite-respawn")) {
+                ServerPlayer respawned = replacement.player;
+                NeoForge.EVENT_BUS.post(new PlayerEvent.Clone(respawned, player, true));
+                respawned.doTick();
+                assertResurrectionWeakness(h, respawned, 17_998);
+
+                respawned.removeEffect(MobEffects.WEAKNESS);
+                var saved = respawned.saveWithoutId(new CompoundTag());
+                // Load a save made near the end of the countdown, with the effect cleared.
+                saved.getCompound("NeoForgeData").putInt("modern_ite:resurrection_weakness_ticks", 2);
+                respawned.load(saved);
+                respawned.doTick();
+                assertResurrectionWeakness(h, respawned, 1);
+                respawned.doTick();
+                h.assertFalse(respawned.hasEffect(MobEffects.WEAKNESS), "Weakness expires with the saved countdown");
+            }
+        }
+        h.succeed();
+    }
+
+    private static void assertResurrectionWeakness(GameTestHelper h, ServerPlayer player, int duration) {
+        var effect = player.getEffect(MobEffects.WEAKNESS);
+        h.assertTrue(effect != null && effect.getAmplifier() == 1 && effect.getDuration() == duration,
+                "Expected Weakness II for " + duration + " ticks, got " + effect);
     }
 
     @GameTest(template="gear_empty")
@@ -179,7 +230,10 @@ public final class ContentSafetyGameTests {
     private static final class Session implements AutoCloseable {
         final ServerPlayer player;final EmbeddedChannel channel;
         Session(GameTestHelper h) {
-            var cookie=CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(),"ite-content"),false);
+            this(h, "ite-content");
+        }
+        Session(GameTestHelper h, String name) {
+            var cookie=CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(),name),false);
             player=new ServerPlayer(h.getLevel().getServer(),h.getLevel(),cookie.gameProfile(),cookie.clientInformation());
             var connection=new Connection(PacketFlow.SERVERBOUND);channel=new EmbeddedChannel(connection);
             net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
