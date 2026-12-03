@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.entity;
 
 import java.util.UUID;
+import io.github.ningmeng123.mite.entity.MonsterDayScaling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
@@ -20,6 +21,29 @@ import net.neoforged.neoforge.gametest.*;
 public final class ExtremeMobGameTests {
     private ExtremeMobGameTests(){}
     private static Mob mob(GameTestHelper h,ExtremeKind k){var m=ExtremeMobs.type(k).create(h.getLevel());h.assertTrue(m!=null,"Registered mob creates: "+k);m.moveTo(h.absolutePos(new BlockPos(1,2,1)).getCenter());MobAbilities.initialize(m,(ExtremeMob)m);return m;}
+    @GameTest(template="gear_empty")
+    public static void lateGameHealthKeepsGrowingForOrdinaryMobsAndBosses(GameTestHelper h) {
+        var level = h.getLevel().getServer().overworld();
+        long previousTime = level.getDayTime();
+        try {
+            for (var kind : java.util.List.of(ExtremeKind.MIMIC_ZOMBIE, ExtremeKind.ZOMBIE_BOSS)) {
+                level.setDayTime(2_999L * 24_000L);
+                Mob monster = mob(h, kind);
+                MonsterDayScaling.refresh(monster);
+                float maximum = monster.getMaxHealth();
+                h.assertTrue(maximum > 1_000_000F, kind + " can exceed one million health");
+                monster.setHealth(maximum / 2F);
+                level.setDayTime(3_000L * 24_000L);
+                MonsterDayScaling.refresh(monster);
+                h.assertTrue(monster.getMaxHealth() > maximum && monster.getHealth() == monster.getMaxHealth() / 2F,
+                        kind + " grows again the next day and retains its injury");
+            }
+        } finally {
+            level.setDayTime(previousTime);
+        }
+        h.succeed();
+    }
+
     @GameTest(template="gear_empty")
     public static void allIdentitiesPersistTheirActualCombatState(GameTestHelper h){
         UUID player=UUID.randomUUID();int count=0;

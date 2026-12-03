@@ -21,7 +21,7 @@
 | `crafting/MaterialAnvilRules.java` | 新增物品的制作难度入口 |
 | `enchantment/R196EnchantmentCatalog.java` | 外部附魔定义、适用性、兼容关系入口 |
 | `furnace/FurnaceThermalController.java` | 新熔炉、燃料、热量要求和完成回调 |
-| `entity/MonsterDayScaling.java` | 普通怪物生命成长显式限制 1024，拓展 Boss 可独立设置上限 |
+| `entity/MonsterDayScaling.java` | 普通怪物与拓展 Boss 均按生命成长公式计算，使用原生实体生命的完整数值范围 |
 | `mixin/RangedAttributeAccess.java` 和 Mixin 配置 | 拓展启用时提高生命属性可表示范围，让高血量 Boss 实际生效 |
 
 `MobShields.java` 是开始工作前已经存在的未提交修改，未由本任务恢复或覆盖。`MCMOD.md` 等其他会话文件保留。本仓库只保存独立拓展工程；本体项目的提交与推送由本体自己的开发流程管理。

@@ -26,7 +26,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 
 /** One provider owns all extension decisions; the base scheduler remains authoritative. @author NingMeng123 */
 public final class ExtremeRules implements MiteExtensions.Policy {
@@ -52,7 +51,7 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     @Override public float playerInWallDamage(Player player,float original) { return (float)io.github.ningmeng123.modernite.config.IteConfig.number("in_wall_damage_for_player"); }
     @Override public int fishingExperience(Player player,int original) { return io.github.ningmeng123.modernite.config.IteConfig.integer("fishing_xp"); }
     @Override public boolean canDisarmPlayer(Player attacker,Player target,boolean original) { return original || io.github.ningmeng123.modernite.config.IteConfig.bool("player_disarm_player"); }
-    public static void register(IEventBus bus) { MiteExtensions.register(new ExtremeRules());bus.addListener((FMLCommonSetupEvent event)->event.enqueueWork(MiteExtensions::applyAttributeRanges)); }
+    public static void register(IEventBus bus) { MiteExtensions.register(new ExtremeRules()); }
     public static long currentDay(ServerLevel level) { return ExtremeCalendar.day(level.getServer().overworld().getDayTime()); }
     public static boolean blood(ServerLevel level) { return level.dimension().equals(Level.OVERWORLD)&&ExtremeCalendar.blood(currentDay(level)); }
     @Override public LunarCalendar.State calendar(LunarCalendar.State state) {
@@ -239,10 +238,6 @@ public final class ExtremeRules implements MiteExtensions.Policy {
         return 1F + (roll - .75F) * .5F;
     }
     @Override public io.github.ningmeng123.mite.progression.GearAffixRules.Definition affixDefinition(ItemStack stack,Holder<Enchantment> enchantment,io.github.ningmeng123.mite.progression.GearAffixRules.Definition original) { return ExtremeEnchantments.affixDefinition(stack,enchantment,original); }
-    @Override public double maximumHealthAttributeRange(double original) { return 1_000_000D; }
-    @Override public double mobHealthLimit(Mob mob,double original) {
-        return mob.getPersistentData().getBoolean("modern_ite:boss")?1_000_000D:original;
-    }
     @Override public boolean scalesMonsterDamage(Mob mob) {
         return !(mob instanceof ExtremeMob extreme) || extreme.extremeKind() != ExtremeKind.SKELETON_LIGHTNING;
     }

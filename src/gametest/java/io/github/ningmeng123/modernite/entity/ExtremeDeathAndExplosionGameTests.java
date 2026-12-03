@@ -281,8 +281,8 @@ public final class ExtremeDeathAndExplosionGameTests {
     }
 
     private static float mimicMaximum(long day) {
-        return (float)Math.min(1024D, MonsterGrowthRules.health(day, MobAbilities.MIMIC_HEALTH, false,
-                MiteConfig.monsterGrowthSettings(), MiteConfig.monsterGrowthMultiplier() * MiteConfig.monsterHealthGrowthMultiplier()));
+        return (float)MonsterGrowthRules.health(day, MobAbilities.MIMIC_HEALTH, false,
+                MiteConfig.monsterGrowthSettings(), MiteConfig.monsterGrowthMultiplier() * MiteConfig.monsterHealthGrowthMultiplier());
     }
 
     @GameTest(template="gear_empty")

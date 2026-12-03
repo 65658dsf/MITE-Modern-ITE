@@ -95,7 +95,7 @@ public final class DefenseIntentGameTests {
             mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000D);
             mob.getAttribute(Attributes.ARMOR).setBaseValue(0D);
             mob.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(0D);
-            // Settle the normal growth modifier and its 1024 ceiling before recording fixture health.
+            // Settle the normal growth modifier before recording fixture health.
             MonsterDayScaling.refresh(mob);
             mob.setHealth(1000F);
             mob.tickCount = 100;
