@@ -123,10 +123,20 @@ public final class SpawnPopulation {
         }
         return true;
     }
+    private static boolean hasAdmissionRoom(ServerLevel level, Mob mob, Ledger ledger, boolean fromSpawner) {
+        return (fromSpawner || localRoom(level, mob, ledger)) && (!mob.getPersistentData().hasUUID(SUMMONER)
+                || ledger.count(mob, null, mob.getPersistentData().getUUID(SUMMONER), false) < 8);
+    }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void beforeFinalize(FinalizeSpawnEvent event) {
         if(event.isCanceled()||event.isSpawnCancelled()||!(event.getLevel().getLevel() instanceof ServerLevel level))return;
         Mob mob=event.getEntity();
+        boolean fromSpawner = MobSpawnType.isSpawner(event.getSpawnType());
+        if (fromSpawner && level.getServer().isSameThread()) {
+            // Custom SpawnData can skip Mob.finalizeSpawn, and NBT passengers have no finalize event of their own.
+            mob.getSelfAndPassengers().filter(Mob.class::isInstance).map(Mob.class::cast)
+                    .filter(SpawnPopulation::counted).forEach(member -> ledger(level).spawnerJoins.add(member));
+        }
         if(event.getSpawnType()==MobSpawnType.SPAWN_EGG)mob.getPersistentData().putBoolean(EXPLICIT_EGG,true);
         if(!counted(mob)||explicit(mob))return;
         boolean allowed=automaticAllowed(level,mob.getType());
@@ -134,8 +144,7 @@ public final class SpawnPopulation {
             if(event.getSpawnType()==MobSpawnType.NATURAL)allowed=reserveNatural(mob);
             else if(!encounter(mob)) {
                 Ledger ledger=ledger(level);
-                allowed=localRoom(level,mob,ledger)&&(!mob.getPersistentData().hasUUID(SUMMONER)
-                        ||ledger.count(mob,null,mob.getPersistentData().getUUID(SUMMONER),false)<8);
+                allowed=hasAdmissionRoom(level,mob,ledger,fromSpawner);
                 if(allowed)ledger.pending.put(mob.getUUID(),mob);
             }
         }
@@ -147,14 +156,15 @@ public final class SpawnPopulation {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void beforeJoin(EntityJoinLevelEvent event) {
         if(event.isCanceled()||!(event.getLevel() instanceof ServerLevel level)||!(event.getEntity() instanceof Mob mob)||!counted(mob))return;
+        Ledger ledger=ledger(level);
+        boolean fromSpawner=ledger.spawnerJoins.remove(mob);
         boolean existing=event.loadedFromDisk()||mob.getPersistentData().getBoolean(ADMITTED);
         if(!existing&&!explicit(mob)) {
             boolean allowed=playerDeathMimic(mob)||automaticAllowed(level,mob.getType());
-            if(allowed&&mob.getSpawnType()==MobSpawnType.NATURAL)allowed=reserveNatural(mob);
-            if(allowed&&!encounter(mob)&&(!IteReferenceSpawns.enabled()||mob.getSpawnType()!=MobSpawnType.NATURAL)) {
-                Ledger ledger=ledger(level);
-                allowed=localRoom(level,mob,ledger)&&(!mob.getPersistentData().hasUUID(SUMMONER)
-                        ||ledger.count(mob,null,mob.getPersistentData().getUUID(SUMMONER),false)<8);
+            boolean natural=!fromSpawner&&mob.getSpawnType()==MobSpawnType.NATURAL;
+            if(allowed&&natural)allowed=reserveNatural(mob);
+            if(allowed&&!encounter(mob)&&(!IteReferenceSpawns.enabled()||!natural)) {
+                allowed=hasAdmissionRoom(level,mob,ledger,fromSpawner);
             }
             if(!allowed){
                 if(mob.getSpawnType()==MobSpawnType.STRUCTURE)DeferredStructureSpawns.defer(mob,false);
@@ -162,7 +172,7 @@ public final class SpawnPopulation {
             }
         }
         // Existing saved inhabitants also carry this bit across later dimension transfers.
-        mob.getPersistentData().putBoolean(ADMITTED,true);ledger(level).pending.put(mob.getUUID(),mob);
+        mob.getPersistentData().putBoolean(ADMITTED,true);ledger.pending.put(mob.getUUID(),mob);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void canceledJoin(EntityJoinLevelEvent event) {
@@ -187,6 +197,7 @@ public final class SpawnPopulation {
         int chunks=-1;
         final Map<UUID,Mob> existing=new HashMap<>(),pending=new HashMap<>();
         final Set<UUID> excluded=new HashSet<>();
+        final Set<Mob> spawnerJoins=Collections.newSetFromMap(new WeakHashMap<>());
         int count(Mob candidate,AABB box,UUID owner,boolean monstersOnly) {
             return count(candidate,box,owner,monstersOnly,null);
         }

@@ -6,6 +6,9 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.util.SpawnUtil;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -16,7 +19,10 @@ import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -29,6 +35,84 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ModernSpawnAdmissionGameTests {
     private ModernSpawnAdmissionGameTests() {}
+
+    @GameTest(template = "gear_empty", batch = "spawn_balance")
+    public static void dungeonSpawnerAdmitsItsMobsAtFullPopulation(GameTestHelper h) {
+        checkSpawnerAtCapacity(h, false);
+    }
+
+    @GameTest(template = "gear_empty", batch = "spawn_balance")
+    public static void trialSpawnerAdmitsItsMobsAtFullPopulation(GameTestHelper h) {
+        checkSpawnerAtCapacity(h, true);
+    }
+
+    private static void checkSpawnerAtCapacity(GameTestHelper h, boolean trial) {
+        try (var site = new SpawnBalanceGameTests.Site(h)) {
+            site.date(4, 4, true);
+            var player = site.player(0);
+            var volume = player.getBoundingBox().inflate(32, 8, 32);
+            explicitOccupant(h, site);
+            int population = SpawnPopulation.localCount(site.level, volume);
+            site.legacyDates.set("local_hostile_limit", population);
+            site.legacyDates.set("mob_max_spawn_count_chunk_base", 0);
+            site.legacyDates.set("mob_max_spawn_count_increase_per_day", 0D);
+            h.assertFalse(SpawnPopulation.reserveNatural(site.mob(EntityType.ZOMBIE)), "The natural budget is exhausted");
+
+            BlockPos cage = BlockPos.containing(site.origin).east(7);
+            BlockPos spawn = cage.south(2);
+            var original = site.level.getBlockState(cage);
+            var floor = site.level.getBlockState(spawn.below());
+            try {
+                site.level.setBlockAndUpdate(spawn.below(), Blocks.STONE.defaultBlockState());
+                var entity = new CompoundTag();
+                entity.putString("id", "minecraft:shulker");
+                var pos = new ListTag();
+                pos.add(DoubleTag.valueOf(spawn.getX() + .5));
+                pos.add(DoubleTag.valueOf(spawn.getY()));
+                pos.add(DoubleTag.valueOf(spawn.getZ() + .5));
+                entity.put("Pos", pos);
+                var rider = new CompoundTag();
+                rider.putString("id", "minecraft:zombie");
+                var passengers = new ListTag();
+                passengers.add(rider);
+                entity.put("Passengers", passengers);
+                var data = new CompoundTag();
+                data.put("entity", entity);
+                var tag = new CompoundTag();
+                if (trial) {
+                    site.level.setBlockAndUpdate(cage, Blocks.TRIAL_SPAWNER.defaultBlockState());
+                    var block = (TrialSpawnerBlockEntity) site.level.getBlockEntity(cage);
+                    tag.put("spawn_data", data);
+                    block.loadWithComponents(tag, site.level.registryAccess());
+                    var spawned = block.getTrialSpawner().spawnMob(site.level, cage);
+                    h.assertTrue(spawned.isPresent(), "The trial accepts the unoccupied position above the stone floor");
+                    h.assertTrue(site.level.getEntity(spawned.orElseThrow()) != null, "The trial mob actually joined the world");
+                } else {
+                    site.level.setBlockAndUpdate(cage, Blocks.SPAWNER.defaultBlockState());
+                    var block = (SpawnerBlockEntity) site.level.getBlockEntity(cage);
+                    tag.put("SpawnData", data);
+                    tag.putShort("MinSpawnDelay", (short) 200);
+                    tag.putShort("MaxSpawnDelay", (short) 200);
+                    tag.putShort("SpawnCount", (short) 1);
+                    block.getSpawner().load(site.level, cage, tag);
+                    block.getSpawner().serverTick(site.level, cage);
+                }
+                var spawned = site.level.getEntities(EntityType.SHULKER, new AABB(spawn).inflate(1), mob -> true);
+                h.assertValueEqual(spawned.size(), 1, "The active cage adds its configured mob");
+                var root = spawned.getFirst();
+                root.getSelfAndPassengers().filter(Mob.class::isInstance).map(Mob.class::cast).forEach(site.mobs::add);
+                h.assertTrue(root.getFirstPassenger() instanceof Mob passenger && passenger.getType() == EntityType.ZOMBIE
+                        && site.level.getEntity(passenger.getUUID()) == passenger, "The cage's NBT passenger also joins the world");
+                h.assertValueEqual(SpawnPopulation.localCount(site.level, volume), population + 2,
+                        "Spawner mobs still count toward subsequent population checks");
+                h.assertFalse(site.level.addFreshEntity(site.mob(EntityType.ZOMBIE)), "An unrelated fresh join still respects the local limit");
+            } finally {
+                site.level.setBlockAndUpdate(cage, original);
+                site.level.setBlockAndUpdate(spawn.below(), floor);
+            }
+        }
+        h.succeed();
+    }
 
     @GameTest(template = "gear_empty", batch = "spawn_balance")
     public static void rejectedRaidLeaderReleasesItsWaveAndExistingRaiderStillTransfers(GameTestHelper h) {
