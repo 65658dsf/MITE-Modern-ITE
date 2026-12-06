@@ -1,0 +1,10 @@
+// JEI book coverage plus real lantern/Better Combat/Punchy rendering. Author: NingMeng123.
+gradle.projectsEvaluated {
+    def auditProject = gradle.rootProject
+    auditProject.extensions.getByName('neoForge').runs.named('client') {
+        systemProperty 'modern_ite.mobRenderAudit', 'true'
+        systemProperty 'modern_ite.gameplayFixesAudit', 'true'
+        systemProperty 'modern_ite.mobRenderAuditOutput', auditProject.file('build/verification/gameplay-fixes-client-audit.json').absolutePath
+        programArguments.addAll '--width', '1280', '--height', '900'
+    }
+}

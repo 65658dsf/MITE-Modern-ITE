@@ -247,6 +247,11 @@ public final class MobRenderRegressionAudit {
                         new ItemStack(io.github.ningmeng123.modernite.gear.ExtremeGear.GEM_BOX.get()), screenshots()));
                 return;
             }
+            if (Boolean.getBoolean("modern_ite.gameplayFixesAudit")) {
+                report.add("lanterns", LanternClientAudit.capture(mc));
+                report.add("book_anvil_jei", BookAnvilJeiClientAudit.capture(mc));
+                return;
+            }
             if (Boolean.getBoolean("modern_ite.lanternAudit")) {
                 report.addProperty("scope", "Three retained lantern models, native GPU item displays and instant local lightmap switching");
                 report.add("lanterns", LanternClientAudit.capture(mc));
