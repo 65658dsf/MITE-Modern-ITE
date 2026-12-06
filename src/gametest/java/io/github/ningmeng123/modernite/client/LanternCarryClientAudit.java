@@ -117,6 +117,7 @@ final class LanternCarryClientAudit {
             result.add("durability_hud", hud(mc, lantern, folder));
             result.add("durability_reequip", LanternWearClientAudit.capture(mc));
             result.add("punchy_compatibility", LanternPunchyClientAudit.capture(mc, folder));
+            result.add("better_combat_compatibility", LanternBetterCombatClientAudit.capture(mc, lantern));
             result.addProperty("status", "passed");
             return result;
         } finally {

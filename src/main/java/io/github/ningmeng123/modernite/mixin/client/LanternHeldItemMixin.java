@@ -27,7 +27,8 @@ public abstract class LanternHeldItemMixin {
     private void modernite$hangingLantern(LivingEntity entity, ItemStack stack, ItemDisplayContext context,
                                           HumanoidArm arm, PoseStack pose, MultiBufferSource buffers,
                                           int light, CallbackInfo ci) {
-        if (!(entity instanceof Player) || !(stack.getItem() instanceof DynamicCoreItem)) return;
+        if (!(entity instanceof Player) || !(stack.getItem() instanceof DynamicCoreItem)
+                || io.github.ningmeng123.mite.client.BetterCombatPlayerAnimationState.active(entity)) return;
         var parent = ((ItemInHandLayer<?, ?>) (Object) this).getParentModel();
         if (!(parent instanceof HumanoidModel<?> model)) return;
         ModelPart part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;

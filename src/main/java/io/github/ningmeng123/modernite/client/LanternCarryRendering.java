@@ -56,7 +56,8 @@ public final class LanternCarryRendering {
     public static void hand(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
-        if (player == null || !(event.getItemStack().getItem() instanceof DynamicCoreItem) || player.isScoping()) return;
+        if (player == null || !(event.getItemStack().getItem() instanceof DynamicCoreItem) || player.isScoping()
+                || io.github.ningmeng123.mite.client.BetterCombatPlayerAnimationState.active(player)) return;
         HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
         float partialTick = event.getPartialTick();
