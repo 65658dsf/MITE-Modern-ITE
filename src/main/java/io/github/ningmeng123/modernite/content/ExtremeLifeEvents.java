@@ -106,6 +106,10 @@ public final class ExtremeLifeEvents {
     }
     @SubscribeEvent(priority=EventPriority.LOW) public static void resurrect(LivingDeathEvent event) {
         if(event.isCanceled()||!(event.getEntity() instanceof ServerPlayer player))return;
+        if (io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments.activateEmergency(player)) {
+            event.setCanceled(true);
+            return;
+        }
         var data=player.getPersistentData();var anchor=resolveAnchor(player);
         if(anchor.isEmpty()){data.remove(ANCHOR);return;}
         ServerLevel target=anchor.get().level();BlockPos pos=anchor.get().position();

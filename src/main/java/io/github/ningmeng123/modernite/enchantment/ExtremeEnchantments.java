@@ -246,7 +246,7 @@ public final class ExtremeEnchantments {
     public static boolean isEmergencyReady(ItemStack stack) {
         return level(stack, "emergency") > 0 && stack.getOrDefault(EMERGENCY_COOLDOWN.get(), 0) <= 0;
     }
-    private static boolean activateEmergency(ServerPlayer player) {
+    public static boolean activateEmergency(ServerPlayer player) {
         var ready=new ArrayList<ItemStack>();
         for(ItemStack stack:player.getArmorSlots()) if(isEmergencyReady(stack)) ready.add(stack);
         if(ready.isEmpty()) return false;

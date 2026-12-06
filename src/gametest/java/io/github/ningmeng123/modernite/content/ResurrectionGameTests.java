@@ -181,6 +181,37 @@ public final class ResurrectionGameTests {
         h.succeed();
     }
 
+    @GameTest(template="gear_empty")
+    public static void emergencyAlwaysPrecedesABoundArrayAndCooldownFallsBack(GameTestHelper h) {
+        try (Session session = new Session(h, "array-emergency")) {
+            var player = session.player;
+            BlockPos pos = h.absolutePos(new BlockPos(2, 2, 2));
+            h.getLevel().setBlockAndUpdate(pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            h.getLevel().setBlockAndUpdate(pos, ExtremeContent.RESURRECTION.get().defaultBlockState());
+            bind(player, h, pos);
+            var armor = new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);
+            armor.enchant(h.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT,
+                            io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments.key("emergency"))), 1);
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, armor);
+            var originalPosition = player.position();
+            player.setHealth(0);
+            var first = new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player, player.damageSources().generic());
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(first);
+            h.assertTrue(first.isCanceled() && player.getHealth() > 0 && player.position().equals(originalPosition), "Emergency rescues in place");
+            h.assertTrue(h.getLevel().getBlockState(pos).is(ExtremeContent.RESURRECTION.get())
+                    && player.getPersistentData().contains(ExtremeLifeEvents.ANCHOR), "Emergency preserves the bound array");
+            h.assertTrue(armor.getOrDefault(io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments.EMERGENCY_COOLDOWN.get(), 0) > 0,
+                    "Only emergency enters cooldown");
+            player.setHealth(0);
+            var second = new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player, player.damageSources().generic());
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(second);
+            h.assertTrue(second.isCanceled() && player.getHealth() > 0 && h.getLevel().getBlockState(pos).isAir(),
+                    "Array is consumed only when emergency is cooling down");
+        }
+        h.succeed();
+    }
+
     private static int arrayDrops(GameTestHelper h,BlockPos pos) {
         return h.getLevel().getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(1)).stream()
                 .filter(entity->entity.getItem().is(ExtremeContent.RESURRECTION.get().asItem()))
