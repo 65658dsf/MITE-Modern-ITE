@@ -47,13 +47,14 @@ public final class IteConfigGameTests {
         for(var kind:ExtremeKind.values())if(kind!=ExtremeKind.MIMIC_ZOMBIE&&kind!=ExtremeKind.WANDERING_WITCH)
             known.add(kind.id()+"_spawn_limit_day");
         known.add("rabid_dog_spawn_limit_day");
+        known.add("hostile_spawn_grace_ticks");
         var actual=new HashSet<String>();
         for(var option:IteConfig.options()) {
             h.assertTrue(actual.add(option.key()),"Each public setting key is unique: "+option.key());
             h.assertTrue(option.path().getLast().equals(option.key()),"Config paths retain their old JSON leaf keys");
         }
         h.assertTrue(actual.equals(known)&&actual.equals(IteConfig.defaults().keySet()),"The schema exactly matches the audited implemented settings");
-        h.assertTrue(actual.size()==162,"All 162 selected extension settings are registered");
+        h.assertTrue(actual.size()==163,"All 163 selected extension settings are registered");
         for(String unsupported:Set.of("overworld_adamantite_ore","underworld_mantle_block_offset","copper_frequency_overworld","copper_chance_underworld"))
             h.assertTrue(!actual.contains(unsupported),"An unimplemented legacy effect is not exposed as a nonfunctional control: "+unsupported);
         h.succeed();

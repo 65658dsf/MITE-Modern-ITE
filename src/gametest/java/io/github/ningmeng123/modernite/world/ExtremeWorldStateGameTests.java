@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.world;
 
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasionData;
+import io.github.ningmeng123.modernite.config.IteConfig;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -42,6 +43,50 @@ public final class ExtremeWorldStateGameTests {
         var migrated=new ExtremeWorldState.State();migrated.observe(0,33);
         h.assertTrue(migrated.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
                 "Existing worlds with historical progress do not gain a new opening period");
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="spawn_balance")
+    public static void configuredGraceControlsAutomaticHostileSpawns(GameTestHelper h) {
+        var level = h.getLevel().getServer().overworld();
+        var history = BloodMoonInvasionData.get(level);
+        var setting = IteConfig.setting("hostile_spawn_grace_ticks");
+        Object previous = setting.get();
+        long time = level.getDayTime(), highest = history.highestDay();
+        boolean dirty = history.isDirty(), ended = ExtremeWorldState.graceEnded(level);
+        try {
+            setting.set(72_000);
+            IteConfig.refresh();
+            level.setDayTime(71_999);
+            history.restoreProgress(3);
+            ExtremeWorldState.restoreGraceEnded(level, false);
+            h.assertFalse(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                    "Day three stays protected until the configured final tick");
+            level.setDayTime(72_000);
+            h.assertTrue(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                    "A normal zombie is admitted exactly when the configured period expires");
+
+            level.setDayTime(0);
+            ExtremeWorldState.restoreGraceEnded(level, false);
+            h.assertTrue(ExtremeWorldState.graceEnded(level),
+                    "A recorded fourth day proves that the three-day period already elapsed");
+            history.restoreProgress(1);
+            ExtremeWorldState.restoreGraceEnded(level, false);
+            setting.set(0);
+            IteConfig.refresh();
+            h.assertTrue(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                    "Zero allows automatic hostile spawns from the start of the world");
+            setting.set(72_000);
+            IteConfig.refresh();
+            h.assertTrue(ExtremeWorldState.graceEnded(level), "Extending a finished period does not reopen it");
+        } finally {
+            setting.set(previous);
+            IteConfig.refresh();
+            level.setDayTime(time);
+            history.restoreProgress(highest);
+            history.setDirty(dirty);
+            ExtremeWorldState.restoreGraceEnded(level, ended);
+        }
         h.succeed();
     }
 

@@ -3,6 +3,7 @@ package io.github.ningmeng123.modernite.world;
 import io.github.ningmeng123.mite.rules.LunarCalendar;
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasion;
 import io.github.ningmeng123.modernite.ModernIte;
+import io.github.ningmeng123.modernite.config.IteConfig;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -22,7 +23,6 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 @EventBusSubscriber(modid = ModernIte.MOD_ID)
 public final class ExtremeWorldState {
     private static final String DATA_NAME = "modern_ite_world_state";
-    private static final long GRACE_END_TIME = 37_000L;
     private static final Map<MinecraftServer, Snapshot> SNAPSHOTS =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Snapshot INITIAL = new Snapshot(false);
@@ -73,10 +73,6 @@ public final class ExtremeWorldState {
         return overworld.getDataStorage().computeIfAbsent(State.FACTORY, DATA_NAME);
     }
 
-    static boolean shouldEndGrace(boolean ended, long dayTime, long highestDay) {
-        return ended || dayTime >= GRACE_END_TIME || highestDay >= 3L;
-    }
-
     static float dayTimePerTick(long dayTime, long highestDay) {
         return io.github.ningmeng123.modernite.config.IteConfig.bool("first_day_longer_day_time")
                 && highestDay < io.github.ningmeng123.modernite.config.IteConfig.integer("longer_day_time_end_day")
@@ -107,7 +103,10 @@ public final class ExtremeWorldState {
         private boolean graceEnded;
 
         void observe(long dayTime, long highestDay) {
-            if (!graceEnded && shouldEndGrace(false, dayTime, highestDay)) {
+            if (graceEnded) return;
+            int endTick = IteConfig.integer("hostile_spawn_grace_ticks");
+            // A recorded day proves that the world reached at least the start of that day.
+            if (endTick == 0 || dayTime >= endTick || highestDay > Math.ceilDiv(endTick, 24_000)) {
                 graceEnded = true;
                 setDirty();
             }

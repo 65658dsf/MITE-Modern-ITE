@@ -31,6 +31,7 @@
 		nether_debuff_time = 72000
 
 	[GameMechanics.MobSpawning]
+		hostile_spawn_grace_ticks = 37000
 		extreme_mob_spawn_limit_day = 3
 		zombie_door_spawn_limit_day = 1
 		miner_zombie_spawn_limit_day = 33

@@ -65,7 +65,7 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     @Override public boolean referenceHostileSpawning(ServerLevel level,boolean original) { return referenceSpawningSettings(original); }
     @Override public boolean configurableHostileSpawningSettings() { return true; }
     private static List<io.github.ningmeng123.modernite.config.IteConfig.Option> spawningOptions() {
-        var priority=List.of("extreme_mob_spawn_limit_day","natural_local_hostile_limit","full_moon_natural_local_hostile_limit",
+        var priority=List.of("extreme_mob_spawn_limit_day","hostile_spawn_grace_ticks","natural_local_hostile_limit","full_moon_natural_local_hostile_limit",
                 "blood_moon_natural_local_hostile_limit","local_hostile_limit","blood_moon_local_hostile_limit",
                 "mob_max_spawn_count_chunk_base","mob_max_spawn_count_day_minimum","mob_max_spawn_count_day_maximum",
                 "mob_max_spawn_count_increase_per_day","blood_moon_max_hostile_fraction","deep_hostile_cap_multiplier");
