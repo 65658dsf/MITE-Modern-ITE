@@ -102,7 +102,7 @@ public final class ExtremeEconomy {
         ListTag known = state.getList("known", 8); RandomSource random = villager.getRandom();
         for (int rank = state.getInt("level") + 1; rank <= level; rank++) {
             var candidates = new ArrayList<Row>();
-            for (Row row : ROWS) if (row.profession().equals(profession) && (row.id().equals("book") || !known.contains(StringTag.valueOf(row.id())))
+            for (Row row : ROWS) if ((!row.id().equals("book") || rank >= io.github.ningmeng123.mite.crafting.VillagerBookTrades.MINIMUM_LEVEL) && row.profession().equals(profession) && (row.id().equals("book") || !known.contains(StringTag.valueOf(row.id())))
                     && (row.chance() >= 1 || random.nextFloat() < SourceVillagerTradeRules.probability(row.chance(), known.size()))) candidates.add(row);
             if (candidates.isEmpty()) continue;
             Row selected = candidates.get(random.nextInt(candidates.size()));
@@ -173,7 +173,9 @@ public final class ExtremeEconomy {
         return item;
     }
     public static MerchantOffer book(Villager villager, boolean special) {
+        if (villager.getVillagerData().getLevel() < io.github.ningmeng123.mite.crafting.VillagerBookTrades.MINIMUM_LEVEL) return null;
         var pool = villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders()
+                .filter(io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments::enabled)
                 .filter(holder -> !holder.is(EnchantmentTags.CURSE))
                 .filter(holder -> holder.unwrapKey().map(key -> !key.location().toString().equals("modern_ite:experience")
                         && SPECIAL.contains(key.location().toString()) == special).orElse(false))
