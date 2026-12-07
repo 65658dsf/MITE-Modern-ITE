@@ -1,6 +1,9 @@
 package io.github.ningmeng123.modernite.entity;
 
 import com.mojang.authlib.GameProfile;
+import io.github.ningmeng123.mite.entity.BloodMoonEquipment;
+import io.github.ningmeng123.mite.entity.MobShields;
+import io.github.ningmeng123.mite.entity.MonsterEquipmentScavenging;
 import io.github.ningmeng123.modernite.gear.ExtremeGear;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -22,10 +25,13 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -39,6 +45,72 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 @PrefixGameTestTemplate(false)
 public final class DeathDropRecoveryGameTests {
     private DeathDropRecoveryGameTests() {}
+
+    @GameTest(template = "gear_empty", batch = "mimic_equipment")
+    public static void deathMimicCopiesEquippedSlotsAndIgnoresLootAndDayEquipment(GameTestHelper h) {
+        try (var site = new SpawnBalanceGameTests.Site(h); Peer peer = new Peer(h)) {
+            site.date(256, 256, true);
+            var keep = site.level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
+            boolean wasKept = keep.get();
+            var player = peer.player;
+            ItemStack spare = new ItemStack(Items.IRON_HELMET);
+            ItemStack held = new ItemStack(Items.APPLE, 6);
+            ItemStack offhand = new ItemStack(Items.TORCH, 17);
+            ItemStack boots = new ItemStack(Items.IRON_BOOTS);
+            boots.setDamageValue(14);
+            boots.set(DataComponents.CUSTOM_NAME, Component.literal("Worn boots"));
+            player.getInventory().clearContent();
+            player.getInventory().selected = 4;
+            player.getInventory().setItem(0, spare.copy());
+            player.setItemSlot(EquipmentSlot.MAINHAND, held.copy());
+            player.setItemSlot(EquipmentSlot.OFFHAND, offhand.copy());
+            player.setItemSlot(EquipmentSlot.FEET, boots.copy());
+            Consumer<LivingDropsEvent> forceMimic = event -> { if (event.getEntity() == player) roll(player, 0); };
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, LivingDropsEvent.class, forceMimic);
+            try {
+                keep.set(false, site.level.getServer());
+                player.die(player.damageSources().genericKill());
+                Mob mimic = peer.mimic(h);
+                site.mobs.add(mimic);
+                Mob ordinary = site.mob(EntityType.ZOMBIE);
+                h.assertTrue(BloodMoonEquipment.populate(ordinary) && !BloodMoonEquipment.populate(mimic),
+                        "Day 256 rolls equipment only for the ordinary zombie");
+                h.assertTrue(ItemStack.matches(held, mimic.getMainHandItem()) && ItemStack.matches(offhand, mimic.getOffhandItem())
+                        && ItemStack.matches(boots, mimic.getItemBySlot(EquipmentSlot.FEET)), "Both hands and worn boots retain their exact stacks");
+                for (var slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS))
+                    h.assertTrue(mimic.getItemBySlot(slot).isEmpty(), "The player's empty slot stays empty: " + slot);
+                var groundHelmet = new ItemEntity(site.level, mimic.getX(), mimic.getY(), mimic.getZ(), spare.copy());
+                groundHelmet.setNoPickUpDelay();
+                h.assertTrue(site.level.addFreshEntity(groundHelmet), "The spare helmet enters the world at the mimic's feet");
+                try {
+                    mimic.aiStep();
+                    h.assertTrue(groundHelmet.isAlive() && ItemStack.matches(spare, groundHelmet.getItem())
+                            && mimic.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "Contact leaves the helmet on the ground");
+                } finally { groundHelmet.discard(); }
+                CompoundTag saved = new CompoundTag();
+                mimic.saveWithoutId(saved);
+                saved.putBoolean("CanPickUpLoot", true);
+                Mob loaded = site.mob(mimic.getType());
+                loaded.load(saved);
+                MonsterEquipmentScavenging.install(loaded);
+                h.assertFalse(loaded.canPickUpLoot() || loaded.wantsToPickUp(spare) || loaded.canTakeItem(spare),
+                        "Legacy saves and the scavenging AI cannot enable pickup");
+                h.assertTrue(loaded.equipItemIfPossible(spare).isEmpty(), "Direct pickup also refuses the stack");
+                h.assertTrue(loaded.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && !MobShields.populate(loaded)
+                        && ItemStack.matches(offhand, loaded.getOffhandItem()), "Reload preserves the copied loadout");
+                List<ItemEntity> recovered = new ArrayList<>();
+                PlayerMimicInventory.release(loaded, recovered);
+                PlayerMimicInventory.release(loaded, recovered);
+                h.assertTrue(recovered.size() == 4 && List.of(spare, held, offhand, boots).stream().allMatch(
+                        stack -> recovered.stream().anyMatch(drop -> ItemStack.matches(stack, drop.getItem()))),
+                        "Worn and backpack items are recovered exactly once");
+            } finally {
+                keep.set(wasKept, site.level.getServer());
+                NeoForge.EVENT_BUS.unregister(forceMimic);
+            }
+        }
+        h.succeed();
+    }
 
     @GameTest(template = "gear_empty")
     public static void successfulTransferReportsCoordinatesAndRecoversTheExactForgedStackAfterReload(GameTestHelper h) {

@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
@@ -116,7 +117,10 @@ public final class InfernalPlayerDeathGameTests {
                     if(expectMimic){
                         Mob mimic=mimics.getFirst();h.assertTrue(mimic.isAlive()&&mimic.isPersistenceRequired(),"A newly spawned inventory holder survives the ongoing explosion");
                         List<ItemEntity> recovered=new ArrayList<>();PlayerMimicInventory.release(mimic,recovered);
-                        if(keepInventory)h.assertTrue(recovered.isEmpty(),"An empty death-drop event never copies the player's kept inventory");
+                        if(keepInventory){
+                            h.assertTrue(recovered.isEmpty(),"An empty death-drop event never copies the player's kept inventory");
+                            for(var slot:EquipmentSlot.values())h.assertTrue(mimic.getItemBySlot(slot).isEmpty(),"Kept gear is never displayed or replaced by date equipment: "+slot);
+                        }
                         else assertInventory(h,recovered,expected);
                         PlayerMimicInventory.release(mimic,recovered);
                         h.assertTrue(recovered.size()==(keepInventory?0:3)&&items.isEmpty(),"Escrow is released only once and never duplicated on the ground");

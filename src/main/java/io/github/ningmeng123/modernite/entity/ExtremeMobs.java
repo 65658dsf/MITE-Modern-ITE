@@ -132,8 +132,9 @@ public final class ExtremeMobs {
         private float doorGuardProgress,doorGuardProgressOld;
         public ZombieVariant(EntityType<? extends ZombieVariant> t,Level l,ExtremeKind k){super(t,l);kind=k;MobAbilities.attributes(this,k);if(k==ExtremeKind.MIMIC_ZOMBIE)setPersistenceRequired();}
         public ExtremeKind extremeKind(){return kind;}public MobMemory extremeMemory(){return memory;}
+        @Override public void setCanPickUpLoot(boolean allowed){super.setCanPickUpLoot(kind!=ExtremeKind.MIMIC_ZOMBIE&&allowed);}
         @Override public boolean canHoldItem(ItemStack stack){
-            return (kind!=ExtremeKind.ZOMBIE_FLY_AWAY||getEquipmentSlotForItem(stack).getType()!=EquipmentSlot.Type.HAND)
+            return kind!=ExtremeKind.MIMIC_ZOMBIE&&(kind!=ExtremeKind.ZOMBIE_FLY_AWAY||getEquipmentSlotForItem(stack).getType()!=EquipmentSlot.Type.HAND)
                     &&(!ZombieLordAbilities.handles(kind)||ZombieLordEquipment.canAcceptPickup(this,stack))&&super.canHoldItem(stack);
         }
         @Override public boolean canTakeItem(ItemStack stack){return (kind!=ExtremeKind.ZOMBIE_FLY_AWAY&&!ZombieLordAbilities.handles(kind)||canHoldItem(stack))&&super.canTakeItem(stack);}

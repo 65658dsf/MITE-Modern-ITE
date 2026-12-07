@@ -5,6 +5,7 @@ import io.github.ningmeng123.mite.entity.SourceMeleeGoal;
 import io.github.ningmeng123.mite.entity.SourceMonsterTargeting;
 import io.github.ningmeng123.mite.entity.R196ExplosionCalculator;
 import io.github.ningmeng123.mite.entity.BloodMoonEquipment;
+import io.github.ningmeng123.mite.entity.MobShields;
 import io.github.ningmeng123.mite.entity.MonsterDayScaling;
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasion;
 import io.github.ningmeng123.modernite.ModernIte;
@@ -244,7 +245,11 @@ public final class MobAbilities {
         var k=state.extremeKind();var s=state.extremeMemory();
         normalizeSavedDateAttack(mob,k);
         ZombieLordAbilities.initialize(mob,k,s);
-        if(k==MIMIC_ZOMBIE)normalizeMimicHealth(mob);
+        if(k==MIMIC_ZOMBIE){
+            normalizeMimicHealth(mob);
+            // The player's offhand is already decided, including an empty slot.
+            mob.getPersistentData().putBoolean(MobShields.SPAWN_ROLL,true);
+        }
         if(s.initialized){ZombieLordEquipment.upgradeSaved(mob,k);upgradeSavedCombat(mob,k);return;}s.initialized=true;
         s.phaseMaximum=s.phaseCharges=mob.getRandom().nextInt(3)+2;
         if(mob instanceof Zombie zombie)zombie.setCanBreakDoors(true);

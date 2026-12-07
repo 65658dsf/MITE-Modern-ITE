@@ -162,6 +162,7 @@ public final class ExtremeMobEvents {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void death(LivingDeathEvent event){
         if(event.isCanceled()||event.getEntity().level().isClientSide)return;
+        if(event.getEntity() instanceof ServerPlayer player)PlayerMimicInventory.rememberEquipment(player);
         if(event.getEntity() instanceof Mob mob){
             if(mob instanceof ExtremeMob state){
                 if(invisibleCreeper(state.extremeKind()))mob.removeEffect(MobEffects.INVISIBILITY);
@@ -248,12 +249,13 @@ public final class ExtremeMobEvents {
         if(k==SKELETON_BLAZE&&mob.getRandom().nextFloat()<.05)drop(event,"minecraft:blaze_powder",1);
     }
     private static void playerMimic(LivingDropsEvent event,ServerPlayer player){
+        var equipment=PlayerMimicInventory.takeEquipment(player);
         if(player.getRandom().nextInt(20)!=0)return;
         Mob mimic=ExtremeMobs.type(MIMIC_ZOMBIE).create(player.serverLevel());if(!(mimic instanceof ExtremeMob e))return;
         SpawnPopulation.markPlayerDeathMimic(mimic);
         MobAbilities.initialize(mimic,e);mimic.moveTo(player.position());e.extremeMemory().mimicName=player.getGameProfile().getName();
-        mimic.setCustomName(Component.literal(e.extremeMemory().mimicName));mimic.setCustomNameVisible(true);mimic.setPersistenceRequired();mimic.setCanPickUpLoot(false);
-        PlayerMimicInventory.capture(mimic,event.getDrops());
+        mimic.setCustomName(Component.literal(e.extremeMemory().mimicName));mimic.setCustomNameVisible(true);mimic.setPersistenceRequired();
+        PlayerMimicInventory.capture(mimic,event.getDrops(),equipment);
         // Failed or canceled joins must leave the original player drops available.
         if(player.serverLevel().addFreshEntity(mimic)){
             event.getDrops().clear();PlayerMimicInventory.notifyOwner(mimic,player);

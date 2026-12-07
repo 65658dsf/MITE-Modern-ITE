@@ -12,6 +12,7 @@ import io.github.ningmeng123.modernite.content.ExtremeEffects;
 import io.github.ningmeng123.modernite.world.ExtremeWorldState;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -85,7 +86,7 @@ public final class ExtremeDeathAndExplosionGameTests {
         ItemStack helmet=new ItemStack(Items.IRON_HELMET);helmet.setDamageValue(37);
         helmet.enchant(h.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION),5);
         incoming.add(new ItemEntity(h.getLevel(),mimic.getX(),mimic.getY(),mimic.getZ(),helmet));expected.add(helmet.copy());
-        PlayerMimicInventory.capture(mimic,incoming);
+        PlayerMimicInventory.capture(mimic,incoming,Map.of(helmet,EquipmentSlot.HEAD));
         mimic.getItemBySlot(EquipmentSlot.HEAD).setDamageValue(200);
         incoming.getFirst().getItem().shrink(1);
         CompoundTag saved=new CompoundTag();mimic.saveWithoutId(saved);
@@ -289,7 +290,7 @@ public final class ExtremeDeathAndExplosionGameTests {
     public static void playerMimicPersistsAfterLegacyReloadDistanceAndPeacefulChanges(GameTestHelper h){
         Mob mimic=mob(h,ExtremeKind.MIMIC_ZOMBIE);
         List<ItemEntity> incoming=new ArrayList<>(List.of(new ItemEntity(h.getLevel(),mimic.getX(),mimic.getY(),mimic.getZ(),new ItemStack(Items.DIAMOND,23))));
-        PlayerMimicInventory.capture(mimic,incoming);
+        PlayerMimicInventory.capture(mimic,incoming,Map.of());
         CompoundTag saved=new CompoundTag();mimic.saveWithoutId(saved);saved.putBoolean("PersistenceRequired",false);
         Mob loaded=ExtremeMobs.type(ExtremeKind.MIMIC_ZOMBIE).create(h.getLevel());loaded.load(saved);
         Difficulty previous=h.getLevel().getServer().getWorldData().getDifficulty();
@@ -330,7 +331,7 @@ public final class ExtremeDeathAndExplosionGameTests {
             for(boolean projectile:new boolean[]{false,true}){
                 Mob mimic=mob(h,ExtremeKind.MIMIC_ZOMBIE);
                 var stack=new ItemStack(Items.DIAMOND,23);stack.set(DataComponents.CUSTOM_NAME,Component.literal("Recovered player inventory "+projectile));
-                PlayerMimicInventory.capture(mimic,new ArrayList<>(List.of(new ItemEntity(level,mimic.getX(),mimic.getY(),mimic.getZ(),stack))));
+                PlayerMimicInventory.capture(mimic,new ArrayList<>(List.of(new ItemEntity(level,mimic.getX(),mimic.getY(),mimic.getZ(),stack))),Map.of());
                 List<ItemEntity> released=new ArrayList<>();
                 Consumer<EntityJoinLevelEvent> record=event->{if(event.getLevel()==level&&event.getEntity() instanceof ItemEntity item&&ItemStack.isSameItemSameComponents(stack,item.getItem()))released.add(item);};
                 NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,EntityJoinLevelEvent.class,record);

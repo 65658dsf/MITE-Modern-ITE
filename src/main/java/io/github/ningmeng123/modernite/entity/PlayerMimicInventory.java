@@ -1,6 +1,9 @@
 package io.github.ningmeng123.modernite.entity;
 
 import java.util.Collection;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -13,15 +16,31 @@ import net.minecraft.world.item.ItemStack;
 /** The real death drops are escrowed separately from the mimic's disposable display equipment. @author NingMeng123 */
 final class PlayerMimicInventory {
     private static final String CONTENTS="modern_ite:player_death_inventory";
+    private static final Map<ServerPlayer, Map<ItemStack, EquipmentSlot>> DYING_EQUIPMENT = new WeakHashMap<>();
     private PlayerMimicInventory(){}
 
-    static void capture(Mob mimic,Collection<ItemEntity> drops){
+    static void rememberEquipment(ServerPlayer player) {
+        // Inventory.dropAll passes the original stack to the item entity, then empties its slot.
+        Map<ItemStack, EquipmentSlot> slots = new IdentityHashMap<>();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (!stack.isEmpty()) slots.put(stack, slot);
+        }
+        DYING_EQUIPMENT.put(player, slots);
+    }
+
+    static Map<ItemStack, EquipmentSlot> takeEquipment(ServerPlayer player) {
+        var slots = DYING_EQUIPMENT.remove(player);
+        return slots == null ? Map.of() : slots;
+    }
+
+    static void capture(Mob mimic,Collection<ItemEntity> drops,Map<ItemStack,EquipmentSlot> equipment){
         ListTag contents=new ListTag();
         for(ItemEntity entity:drops){
             ItemStack stack=entity.getItem();if(stack.isEmpty())continue;
-            contents.add(stack.copy().save(mimic.registryAccess()).copy());
-            EquipmentSlot slot=mimic.getEquipmentSlotForItem(stack);
-            if(slot!=EquipmentSlot.BODY&&mimic.getItemBySlot(slot).isEmpty())mimic.setItemSlot(slot,stack.copy());
+            contents.add(stack.save(mimic.registryAccess()).copy());
+            EquipmentSlot slot=equipment.get(stack);
+            if(slot!=null)mimic.setItemSlot(slot,stack.copy());
         }
         mimic.getPersistentData().put(CONTENTS,contents);
         for(EquipmentSlot slot:EquipmentSlot.values())mimic.setDropChance(slot,0);
