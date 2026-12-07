@@ -727,7 +727,7 @@
   "modern_ite.config.rabid_dog_spawn_limit_day": "狂犬开始生成日期（天）",
   "modern_ite.config.rabid_dog_spawn_limit_day.tooltip": "默认第1天，范围1～1000000整数。自动生成须达到此日期与极难怪物总开始日期中的较大值；按历史最高日期判断。自然生成、刷怪笼、转换、骑手、召援和事件入口均生效；维度及其他生成条件保留。不会新增自然入口，生成蛋、命令和已有怪物不受影响。",
   "modern_ite.config.hostile_spawn_grace_ticks": "开局刷怪安全期（刻）",
-  "modern_ite.config.hostile_spawn_grace_ticks.tooltip": "以主世界日历刻计算，每天 24000 刻。默认 37000，即第 2 天入夜时结束保护。设为 0 可关闭保护。存档中的保护一旦结束便不会重新开启。",
+  "modern_ite.config.hostile_spawn_grace_ticks.tooltip": "以主世界日历刻计算，每天 24000 刻。默认 13000，即第 1 天入夜时结束保护。设为 0 可关闭保护。存档中的保护一旦结束便不会重新开启。",
   "modern_ite.config.extreme_mob_spawn_limit_day": "极难怪物开始日期",
   "modern_ite.config.extreme_mob_spawn_limit_day.tooltip": "默认第3天，范围1～1000000整数。每种极难怪物的自动生成日期取此总限制与该生物单独日期中的较大值。例如总限制10、单独5时第10天生效；单独15时第15天生效。按历史最高日期判断，维度与其他生成条件继续生效。玩家死亡有5%概率生成玩家僵尸，不受日期与开局平安期限制；黑暗地狱苦力怕直接炸死玩家也按5%判定。成功时保管真实死亡物品，未生成或失败时正常掉落。生成蛋、命令和已有怪物不受影响。",
   "modern_ite.config.natural_local_hostile_limit": "普通自然刷怪拥挤阈值",

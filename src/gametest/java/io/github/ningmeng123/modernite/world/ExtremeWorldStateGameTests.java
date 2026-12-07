@@ -28,14 +28,14 @@ public final class ExtremeWorldStateGameTests {
     private ExtremeWorldStateGameTests() {}
 
     @GameTest(template="gear_empty",batch="spawn_balance")
-    public static void openingPeaceEndsExactlyAtSecondNightAndSurvivesSaving(GameTestHelper h) {
+    public static void openingPeaceEndsExactlyAtFirstNightAndSurvivesSaving(GameTestHelper h) {
         var state=new ExtremeWorldState.State();
-        state.observe(36_999L,2);
+        state.observe(12_999L,1);
         h.assertFalse(state.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
-                "Second-day daylight still belongs to the opening protection");
-        state.observe(37_000L,2);
+                "First-day daylight still belongs to the opening protection");
+        state.observe(13_000L,1);
         var saved=state.save(new CompoundTag(),h.getLevel().registryAccess());
-        h.assertTrue(saved.getBoolean("grace_ended"),"Second-day night ends opening protection exactly at tick 37000");
+        h.assertTrue(saved.getBoolean("grace_ended"),"Opening protection ends exactly at tick 13000 on the first night");
         var loaded=ExtremeWorldState.State.load(saved,h.getLevel().registryAccess());
         loaded.observe(0,1);
         h.assertTrue(loaded.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
@@ -96,10 +96,14 @@ public final class ExtremeWorldStateGameTests {
         long time=level.getDayTime(),highest=history.highestDay();boolean dirty=history.isDirty();
         boolean grace=ExtremeWorldState.graceEnded(level);
         try {
-            level.setDayTime(36_999L);history.restoreProgress(2);ExtremeWorldState.restoreGraceEnded(level,false);
+            level.setDayTime(12_999L);history.restoreProgress(1);ExtremeWorldState.restoreGraceEnded(level,false);
             for(var other:level.getServer().getAllLevels())
                 h.assertTrue(ExtremeWorldState.graceActive(other),"Every loaded dimension shares the same opening protection: "+other.dimension().location());
-            level.setDayTime(37_000L);ExtremeWorldState.observe(level);
+            h.assertFalse(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                    "Automatic zombie spawning is still blocked at tick 12999");
+            level.setDayTime(13_000L);
+            h.assertTrue(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                    "Automatic zombie spawning is allowed at first nightfall");
             level.setDayTime(0);history.restoreProgress(1);
             for(var other:level.getServer().getAllLevels())
                 h.assertFalse(ExtremeWorldState.graceActive(other),"No dimension reopens protection after a rewind: "+other.dimension().location());
@@ -224,7 +228,7 @@ public final class ExtremeWorldStateGameTests {
             level.getDataStorage().set("modern_ite_deferred_structure_spawns",loaded);
             DeferredStructureSpawns.replay(level);
             h.assertTrue(level.getEntity(guardian.getUUID())==null,"Loading the saved queue does not replay before opening peace ends");
-            level.setDayTime(37_000);history.restoreProgress(2);ExtremeWorldState.restoreGraceEnded(level,true);
+            level.setDayTime(13_000);
             h.assertTrue(level.hasChunkAt(guardian.blockPosition()),"The structure's chunk is actually loaded for replay");
             DeferredStructureSpawns.replay(level);replayed=level.getEntity(guardian.getUUID());
             h.assertTrue(replayed!=null&&replayed.getType()==EntityType.ELDER_GUARDIAN,"The saved structure guardian rejoins with its original identity and UUID");

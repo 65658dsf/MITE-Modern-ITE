@@ -77,8 +77,8 @@ public final class IteConfig {
         add(builder, "Entities", "slime_attack_damage_multiplier", 1D, 0D, 100D, "绿色史莱姆伤害倍率。初始化时按原始伤害×倍率+加成计算；不反复叠加。");
         add(builder, "Entities", "slime_attack_damage_bonus", 4D, 0D, 10000D, "绿色史莱姆伤害加成。仅绿色史莱姆；对新初始化的生物生效。");
         add(builder, "Entities", "giant_zombie_spawn_zombie_cooldown", 1200, 1D, 100000000D, "巨型僵尸召援间隔（tick）。仍保留召援总量、存活随从和局部密度限制。");
-        add(builder, "GameMechanics.MobSpawning", "hostile_spawn_grace_ticks", 37_000, 0D, Integer.MAX_VALUE,
-                "开局刷怪安全期。以主世界日历刻计算，每天 24000 刻。默认 37000，即第 2 天入夜时结束保护。设为 0 可关闭保护。存档中的保护一旦结束便不会重新开启。");
+        add(builder, "GameMechanics.MobSpawning", "hostile_spawn_grace_ticks", 13_000, 0D, Integer.MAX_VALUE,
+                "开局刷怪安全期。以主世界日历刻计算，每天 24000 刻。默认 13000，即第 1 天入夜时结束保护。设为 0 可关闭保护。存档中的保护一旦结束便不会重新开启。");
         add(builder, "GameMechanics.MobSpawning", "extreme_mob_spawn_limit_day", 3, 1D, 1000000D, "极难怪物总生成日期（天），默认第3天。每种生物的实际开始日期取总限制与单独日期的较大值，使用历史最高日期；自然生成、召援和其他自动生成均受限。玩家死亡有5%概率生成玩家僵尸，不受这些日期限制；黑暗地狱苦力怕直接炸死玩家同样适用。生成蛋、命令与已有怪物不受影响。");
         for(var kind:ExtremeKind.values()) {
             if(kind==ExtremeKind.MIMIC_ZOMBIE||kind==ExtremeKind.WANDERING_WITCH)continue;

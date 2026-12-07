@@ -50,7 +50,7 @@ public final class SpawnBalanceGameTests {
     @GameTest(template="gear_empty",batch="spawn_balance")
     public static void openingPeaceRejectsEveryAutomaticReasonAndReasonlessHostile(GameTestHelper h) {
         try(Site site=new Site(h)) {
-            site.date(2,2,false);
+            site.date(1,1,false);
             for(var level:site.level.getServer().getAllLevels()) {
                 h.assertFalse(SpawnPopulation.automaticAllowed(level,EntityType.ZOMBIE),"Opening peace applies in "+level.dimension().location());
                 h.assertTrue(SpawnPopulation.automaticAllowed(level,EntityType.COW),"Opening peace preserves animals");
