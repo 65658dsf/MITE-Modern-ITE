@@ -39,7 +39,7 @@ public final class IteConfigGameTests {
                 +"ender_dragon_attack_wither_chance ender_dragon_immune_to_arrow_health_percent ender_dragon_attack_slowness "
                 +"nether_mod_attack_fire_chance slime_attack_damage_multiplier slime_attack_damage_bonus giant_zombie_spawn_zombie_cooldown "
                 +"ghast_spawn_limit_day annihilation_skeleton_spawn_in_light wandering_witch_spawn_chance_overworld "
-                +"wandering_witch_spawn_limit_day_overworld wandering_witch_spawn_limit_day_other wandering_witch_spawn_chance_underworld "
+                +"bat_rider_delay_days wandering_witch_spawn_limit_day_overworld wandering_witch_spawn_limit_day_other wandering_witch_spawn_chance_underworld "
                 +"zombie_lord_spawn_frequency zombie_pigman_lord_spawn_frequency annihilation_skeleton_spawn_frequency wandering_witch_spawn_frequency "
                 +"time_lord_spawn_frequency time_lord_cast_interval time_lord_effect_duration time_lord_effect_range "
                 +"nether_adamantium_max_count_per_chunk nether_adamantium_max_count_per_vein zombie_pigman_attack_animails "
@@ -54,7 +54,7 @@ public final class IteConfigGameTests {
             h.assertTrue(option.path().getLast().equals(option.key()),"Config paths retain their old JSON leaf keys");
         }
         h.assertTrue(actual.equals(known)&&actual.equals(IteConfig.defaults().keySet()),"The schema exactly matches the audited implemented settings");
-        h.assertTrue(actual.size()==163,"All 163 selected extension settings are registered");
+        h.assertTrue(actual.size()==164,"All 164 selected extension settings are registered");
         for(String unsupported:Set.of("overworld_adamantite_ore","underworld_mantle_block_offset","copper_frequency_overworld","copper_chance_underworld"))
             h.assertTrue(!actual.contains(unsupported),"An unimplemented legacy effect is not exposed as a nonfunctional control: "+unsupported);
         h.succeed();

@@ -471,6 +471,8 @@
   "modern_ite.config.annihilation_skeleton_spawn_in_light.tooltip": "Allow lit overworld annihilation skeleton natural spawns. Off retains the species light check; date, space and other conditions still apply.",
   "modern_ite.config.wandering_witch_spawn_chance_overworld": "Overworld witch spawn pass chance (%)",
   "modern_ite.config.wandering_witch_spawn_chance_overworld.tooltip": "Overworld wandering witch natural-spawn pass chance, default 33%. 0 disables natural spawns; 100 skips this chance check. Dates and other conditions still apply.",
+  "modern_ite.config.bat_rider_delay_days": "Days before bat riders appear",
+  "modern_ite.config.bat_rider_delay_days.tooltip": "Full days that must elapse before monsters can spawn riding bats, using the highest world day reached. The default of 48 unlocks them on day 49. Set to 0 for day one.",
   "modern_ite.config.wandering_witch_spawn_limit_day_overworld": "First overworld wandering witch day",
   "modern_ite.config.wandering_witch_spawn_limit_day_overworld.tooltip": "First overworld wandering witch automatic-spawn day, default 65; integer range 1–1000000. Uses the highest recorded day and the later of this value and the global extreme monster start day. Dimension and other conditions still apply.",
   "modern_ite.config.wandering_witch_spawn_limit_day_other": "First underworld wandering witch day",

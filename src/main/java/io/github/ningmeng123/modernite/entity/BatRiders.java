@@ -6,6 +6,7 @@ import io.github.ningmeng123.mite.entity.R196Skeleton;
 import io.github.ningmeng123.mite.registry.MiteMobs;
 import io.github.ningmeng123.mite.worldgen.R196MobSpawning;
 import io.github.ningmeng123.modernite.ModernIte;
+import io.github.ningmeng123.modernite.config.IteConfig;
 import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -42,7 +43,7 @@ public final class BatRiders {
         if (event.isCanceled() || event.isSpawnCancelled() || rider.isPassenger()
                 || !(rider.level() instanceof ServerLevel level)) return;
         EntityType<? extends Mob> mountType = mountType(rider);
-        if (mountType == null || rider.getRandom().nextInt(5) != 0) return;
+        if (mountType == null || !unlocked(level) || rider.getRandom().nextInt(5) != 0) return;
         if (!level.getServer().isSameThread()) {
             rider.getPersistentData().putString(PENDING_MOUNT, BuiltInRegistries.ENTITY_TYPE.getKey(mountType).toString());
             return;
@@ -85,11 +86,16 @@ public final class BatRiders {
         if (!data.contains(PENDING_MOUNT)) return;
         ResourceLocation id = ResourceLocation.tryParse(data.getString(PENDING_MOUNT));
         data.remove(PENDING_MOUNT);
-        if (event.isCanceled() || rider.isPassenger() || rider.isRemoved() || rider.isSpawnCancelled()) return;
+        if (event.isCanceled() || rider.isPassenger() || rider.isRemoved() || rider.isSpawnCancelled() || !unlocked(level)) return;
         EntityType<?> type = id == null ? null : BuiltInRegistries.ENTITY_TYPE.get(id);
         if (type != EntityType.BAT && type != MiteMobs.type(MobKind.VAMPIRE_BAT)) return;
         @SuppressWarnings("unchecked") EntityType<? extends Mob> mountType = (EntityType<? extends Mob>)type;
         createMount(rider, mountType, rider.getSpawnType() == null ? MobSpawnType.STRUCTURE : rider.getSpawnType());
+    }
+
+    private static boolean unlocked(ServerLevel level) {
+        int delay = IteConfig.integer("bat_rider_delay_days");
+        return delay == 0 || MobAbilities.day(level) > delay;
     }
 
     static EntityType<? extends Mob> mountType(Mob rider) {

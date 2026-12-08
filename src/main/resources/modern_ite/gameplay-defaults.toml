@@ -81,6 +81,7 @@
 		ghast_spawn_limit_day = 128
 		annihilation_skeleton_spawn_in_light = false
 		wandering_witch_spawn_chance_overworld = 33
+		bat_rider_delay_days = 48
 		wandering_witch_spawn_limit_day_overworld = 65
 		wandering_witch_spawn_limit_day_other = 65
 		wandering_witch_spawn_chance_underworld = 50

@@ -94,6 +94,7 @@ public final class IteConfig {
         add(builder, "GameMechanics.MobSpawning", "ghast_spawn_limit_day", 128, 1D, 1000000D, "主世界恶魂开始生成日期（天），默认第128天；仍需满足血月夜晚等物种生成条件。");
         add(builder, "GameMechanics.MobSpawning", "annihilation_skeleton_spawn_in_light", false, 0D, 1D, "允许主世界湮灭骷髅在亮处自然生成。关闭使用物种原有光照检查；日期、空间与其他条件仍生效。");
         add(builder, "GameMechanics.MobSpawning", "wandering_witch_spawn_chance_overworld", 33, 0D, 100D, "主世界流浪女巫自然生成通过率（%），默认33。0停止自然生成，100跳过此概率筛选；日期与其他条件仍生效。");
+        add(builder, "GameMechanics.MobSpawning", "bat_rider_delay_days", 48, 0D, 1000000D, "怪物骑蝙蝠前需经过的完整天数。默认48天，从第49天起允许；设为0可从首日生成。");
         add(builder, "GameMechanics.MobSpawning", "wandering_witch_spawn_limit_day_overworld", 65, 1D, 1000000D, "主世界流浪女巫开始自然生成日期（天），默认第65天；极难怪物开始日期及其他条件仍生效。");
         add(builder, "GameMechanics.MobSpawning", "wandering_witch_spawn_limit_day_other", 65, 1D, 1000000D, "地底流浪女巫开始自然生成日期（天），默认第65天；极难怪物开始日期及其他条件仍生效。");
         add(builder, "GameMechanics.MobSpawning", "wandering_witch_spawn_chance_underworld", 50, 0D, 100D, "地底流浪女巫自然生成通过率（%），默认50。0停止自然生成，100跳过此概率筛选。");

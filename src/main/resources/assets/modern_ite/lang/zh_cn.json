@@ -471,6 +471,8 @@
   "modern_ite.config.annihilation_skeleton_spawn_in_light.tooltip": "允许主世界湮灭骷髅在亮处自然生成。关闭使用物种原有光照检查；日期、空间与其他条件仍生效。",
   "modern_ite.config.wandering_witch_spawn_chance_overworld": "主世界女巫生成通过率（%）",
   "modern_ite.config.wandering_witch_spawn_chance_overworld.tooltip": "主世界流浪女巫自然生成通过率，默认33%。0停止自然生成，100跳过此概率筛选；日期与其他条件仍生效。",
+  "modern_ite.config.bat_rider_delay_days": "蝙蝠骑士等待天数",
+  "modern_ite.config.bat_rider_delay_days.tooltip": "按世界历史最高天数计算。默认经过48个完整游戏日后，从第49天起允许怪物骑蝙蝠。设为0可从首日生成。",
   "modern_ite.config.wandering_witch_spawn_limit_day_overworld": "主世界流浪女巫开始日期（天）",
   "modern_ite.config.wandering_witch_spawn_limit_day_overworld.tooltip": "主世界流浪女巫开始自动生成日期，默认第65天，范围1～1000000整数。按历史最高日期判断，与极难怪物总开始日期取较大值；维度与其他条件仍生效。",
   "modern_ite.config.wandering_witch_spawn_limit_day_other": "地底流浪女巫开始日期（天）",

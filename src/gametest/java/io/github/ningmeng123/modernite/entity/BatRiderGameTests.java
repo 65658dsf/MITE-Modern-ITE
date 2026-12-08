@@ -254,6 +254,40 @@ public final class BatRiderGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "gear_empty")
+    public static void batRidersWaitForFullDaysAndRecheckPendingMounts(GameTestHelper helper) {
+        try (Site site = new Site(helper)) {
+            var config = site.base.legacyDates;
+            config.set("bat_rider_delay_days", 48);
+            site.base.date(48, 48, true);
+            Mob early = site.mob(EntityType.SKELETON);
+            roll(early, 0, () -> finalizeEgg(site, early));
+            queueOffThread(site, early);
+            helper.assertTrue(!early.isPassenger() && !early.getPersistentData().contains(BatRiders.PENDING_MOUNT)
+                    && site.bats.isEmpty(), "Neither spawn path creates a bat during day 48");
+
+            site.base.date(49, 49, true);
+            Mob admitted = site.mob(EntityType.SKELETON);
+            roll(admitted, 0, () -> finalizeEgg(site, admitted));
+            helper.assertTrue(admitted.getVehicle() instanceof Bat, "The first eligible day is 49");
+
+            Mob pending = site.mob(EntityType.SKELETON);
+            queueOffThread(site, pending);
+            helper.assertTrue(pending.getPersistentData().contains(BatRiders.PENDING_MOUNT), "Worker queued an eligible rider");
+            config.set("bat_rider_delay_days", 60);
+            site.base.level.addFreshEntity(pending);
+            helper.assertTrue(!pending.isPassenger() && !pending.getPersistentData().contains(BatRiders.PENDING_MOUNT)
+                    && admitted.getVehicle() instanceof Bat, "Raising the delay clears pending mounts and preserves existing riders");
+
+            site.base.date(1, 1, true);
+            config.set("bat_rider_delay_days", 0);
+            Mob first = site.mob(EntityType.SKELETON);
+            roll(first, 0, () -> finalizeEgg(site, first));
+            helper.assertTrue(first.getVehicle() instanceof Bat, "Zero delay permits a rider on day one");
+        }
+        helper.succeed();
+    }
+
     private static void queueOffThread(Site site, Mob rider) {
         ((MobSpawnTypeAccessor)(Object)rider).mite$setSpawnType(MobSpawnType.STRUCTURE);
         rider.getRandom().setSeed(seedForOutcome(0));
