@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.entity;
 
 import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
+import io.github.ningmeng123.mite.mixin.SourceMobDropChanceAccess;
 import io.github.ningmeng123.mite.worldgen.ConfiguredMonsterSpawns;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.advancement.LegacyAchievements;
@@ -166,8 +167,13 @@ public final class ExtremeMobEvents {
         if(event.getEntity() instanceof Mob mob){
             if(mob instanceof ExtremeMob state){
                 if(invisibleCreeper(state.extremeKind()))mob.removeEffect(MobEffects.INVISIBILITY);
-                if(state.extremeKind().mirrors()||state.extremeKind()==MIMIC_ZOMBIE||state.extremeKind()==UNDYING_ZOMBIE_EMPEROR)
-                    for(var slot:EquipmentSlot.values())mob.setItemSlot(slot,ItemStack.EMPTY);
+                if(state.extremeKind().mirrors()||state.extremeKind()==MIMIC_ZOMBIE||state.extremeKind()==UNDYING_ZOMBIE_EMPEROR){
+                    for(var slot:EquipmentSlot.values()){
+                        // Mimic display stacks are returned separately from its captured player inventory.
+                        if(state.extremeKind()==MIMIC_ZOMBIE||((SourceMobDropChanceAccess)mob).mite$equipmentDropChance(slot)<=1F)
+                            mob.setItemSlot(slot,ItemStack.EMPTY);
+                    }
+                }
                 if(state.extremeKind()==ZOMBIE_BOSS)bossReward(mob,state.extremeMemory());
             }
             if(mob.getPersistentData().hasUUID("modern_ite:summoner")&&mob.level() instanceof ServerLevel level){

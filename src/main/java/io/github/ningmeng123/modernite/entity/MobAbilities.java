@@ -7,6 +7,7 @@ import io.github.ningmeng123.mite.entity.R196ExplosionCalculator;
 import io.github.ningmeng123.mite.entity.BloodMoonEquipment;
 import io.github.ningmeng123.mite.entity.MobShields;
 import io.github.ningmeng123.mite.entity.MonsterDayScaling;
+import io.github.ningmeng123.mite.mixin.SourceMobDropChanceAccess;
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasion;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.config.IteConfig;
@@ -47,6 +48,16 @@ public final class MobAbilities {
     // Rises 15 blocks with vanilla air gravity (.08) and drag (.98F), even when hit while falling.
     private static final double MELEE_LAUNCH_SPEED=1.6929821475097433;
     private MobAbilities(){}
+    /** The addon's spare has no pickup guarantee. Keep a picked-up weapon in its returnable slot. */
+    static boolean equipNaturalSpare(Mob mob, ItemStack spare) {
+        float chance = ((SourceMobDropChanceAccess) mob).mite$equipmentDropChance(EquipmentSlot.MAINHAND);
+        if (chance > 1F) {
+            if (!mob.getMainHandItem().isEmpty()) return false;
+            mob.setDropChance(EquipmentSlot.MAINHAND, Mob.DEFAULT_EQUIPMENT_DROP_CHANCE);
+        }
+        mob.setItemSlot(EquipmentSlot.MAINHAND, spare);
+        return true;
+    }
     public static int day(Level level){return level instanceof ServerLevel server?(int)Math.min(Integer.MAX_VALUE,BloodMoonInvasion.highestDay(server)):(int)(level.getDayTime()/24000+1);}
     public static boolean underground(Level level){return level.dimension().location().getPath().equals("underworld");}
     public static boolean maySpawn(ExtremeKind k,ServerLevel l,BlockPos pos){
@@ -417,7 +428,14 @@ public final class MobAbilities {
             if(s.stage==2&&s.clock>=400){level.explode(mob,Explosion.getDefaultDamageSource(level,mob),new R196ExplosionCalculator(mob,3.3F),mob.getX(),mob.getY()+mob.getBbHeight()/4,mob.getZ(),3F,false,Level.ExplosionInteraction.MOB);summonId(mob,"minecraft:silverfish",7+mob.getRandom().nextInt(3));mob.discard();}
         }
         if(k==ZOMBIE_SIEGE&&s.cooldown==0&&mob.getFirstPassenger()!=null){Entity baby=mob.getFirstPassenger();baby.stopRiding();Vec3 launch=target.position().subtract(mob.position()).normalize().scale(1.5);baby.setDeltaMovement(launch.x,.8,launch.z);baby.hurtMarked=true;s.cooldown=60;}
-        if(k==SKELETON_ZOMBIE&&!BloodMoonEquipment.spawnEquipmentLocked(mob)&&!s.spare.isEmpty()&&s.clock%10==0){boolean bow=mob.getMainHandItem().getItem() instanceof BowItem;if(bow&&mob.distanceToSqr(target)<25||!bow&&mob.distanceToSqr(target)>36){var held=mob.getMainHandItem();mob.setItemSlot(EquipmentSlot.MAINHAND,s.spare);s.spare=held;configureGoals(mob,k);}}
+        if(k==SKELETON_ZOMBIE&&!BloodMoonEquipment.spawnEquipmentLocked(mob)&&!s.spare.isEmpty()&&s.clock%10==0){
+            var held=mob.getMainHandItem();
+            boolean bow=held.getItem() instanceof BowItem;
+            if((bow&&mob.distanceToSqr(target)<25||!bow&&mob.distanceToSqr(target)>36)&&equipNaturalSpare(mob,s.spare)){
+                s.spare=held;
+                configureGoals(mob,k);
+            }
+        }
         if(k.family==Family.WITCH&&(!IteReferenceSpawns.enabled()||k!=WANDERING_WITCH))witchTick(mob,target,s);
         if(k==ZOMBIE_BOSS&&target instanceof Player&&mob.distanceToSqr(target)>2.4*2.4){
             bossDisengaged(mob,s);
@@ -443,7 +461,12 @@ public final class MobAbilities {
     }
     private static void mirror(Mob mob,LivingEntity player,MobMemory s){
         if(!s.mirrored){if(player.getMaxHealth()>(MobSplitting.isChild(mob)?mob.getMaxHealth()*4F:mob.getMaxHealth())){stat(mob,Attributes.MAX_HEALTH,player.getMaxHealth());mob.setHealth(mob.getMaxHealth());}s.mirrored=true;}
-        if(!BloodMoonEquipment.spawnEquipmentLocked(mob))for(var slot:new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.MAINHAND}){if(!ItemStack.isSameItemSameComponents(mob.getItemBySlot(slot),player.getItemBySlot(slot)))mob.setItemSlot(slot,player.getItemBySlot(slot).copy());mob.setDropChance(slot,0);}
+        if(!BloodMoonEquipment.spawnEquipmentLocked(mob))for(var slot:new EquipmentSlot[]{EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.MAINHAND}){
+            var held=mob.getItemBySlot(slot);
+            if(!held.isEmpty()&&((SourceMobDropChanceAccess)mob).mite$equipmentDropChance(slot)>1F)continue;
+            if(!ItemStack.isSameItemSameComponents(held,player.getItemBySlot(slot)))mob.setItemSlot(slot,player.getItemBySlot(slot).copy());
+            mob.setDropChance(slot,0);
+        }
         for(var p:player.getActiveEffects())mob.addEffect(new MobEffectInstance(p));configureGoals(mob,((ExtremeMob)mob).extremeKind());
     }
     public static void startCaller(Mob mob,MobMemory s){if(s.stage!=0)return;s.stage=1;s.clock=0;summonZombie(mob,4);}

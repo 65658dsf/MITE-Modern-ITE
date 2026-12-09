@@ -2,6 +2,8 @@ package io.github.ningmeng123.modernite.entity;
 
 import io.github.ningmeng123.mite.enchantment.SourceEnchantmentCombat;
 import io.github.ningmeng123.mite.entity.R196Skeleton;
+import io.github.ningmeng123.mite.entity.MobEquipmentDrops;
+import io.github.ningmeng123.mite.mixin.SourceMobDropChanceAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -57,6 +59,26 @@ public final class NativeSkeletonWeaponSwapGameTests {
             h.assertTrue(ItemStack.matches(fixture.skeleton.getMainHandItem(), bow)
                             && ItemStack.matches(fixture.stored(), sword),
                     "Distant combat restores the exact bow and preserves all sword components in stock");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty", batch = "native_weapon_swap")
+    public static void naturalSpareCannotInheritAPickedUpWeaponsGuaranteedDrop(GameTestHelper h) {
+        try (var fixture = new Fixture(h)) {
+            var skeleton = fixture.skeleton;
+            ItemStack picked = fixture.bow(), spare = fixture.sword();
+            skeleton.setItemSlot(EquipmentSlot.MAINHAND, picked);
+            skeleton.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+            fixture.stock(spare);
+            fixture.tickAtDistance(4D);
+            h.assertTrue(ItemStack.matches(skeleton.getMainHandItem(), picked) && ItemStack.matches(fixture.stored(), spare),
+                    "The picked-up bow stays in the guaranteed slot during a close-range switch");
+            skeleton.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            fixture.tickAtDistance(8D);
+            float chance = ((SourceMobDropChanceAccess) (Object) skeleton).mite$equipmentDropChance(EquipmentSlot.MAINHAND);
+            h.assertTrue(ItemStack.matches(skeleton.getMainHandItem(), spare) && !MobEquipmentDrops.canDrop(skeleton, chance, spare),
+                    "The spare iron sword can fill an empty hand without inheriting the pickup guarantee");
         }
         h.succeed();
     }

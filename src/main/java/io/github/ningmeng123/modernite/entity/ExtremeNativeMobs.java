@@ -278,9 +278,10 @@ public final class ExtremeNativeMobs {
                 if(!spare.isEmpty()){
                     // A broken weapon leaves a valid empty hand; encode it before changing equipment.
                     var stored=m.getMainHandItem().saveOptional(m.registryAccess());
-                    m.setItemSlot(EquipmentSlot.MAINHAND,spare);
-                    data.put("modern_ite:stocked_weapon",stored);
-                    skeleton.reassessWeaponGoal();
+                    if(MobAbilities.equipNaturalSpare(m,spare)){
+                        data.put("modern_ite:stocked_weapon",stored);
+                        skeleton.reassessWeaponGoal();
+                    }
                 }
             }
         }

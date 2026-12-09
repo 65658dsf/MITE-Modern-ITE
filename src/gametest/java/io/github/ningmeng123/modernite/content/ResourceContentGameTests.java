@@ -1,5 +1,6 @@
 package io.github.ningmeng123.modernite.content;
 
+import io.github.ningmeng123.mite.entity.MobEquipmentDrops;
 import io.github.ningmeng123.mite.furnace.FurnaceThermalController;
 import io.github.ningmeng123.mite.registry.MiteFurnaces;
 import io.github.ningmeng123.mite.registry.MiteTools;
@@ -21,8 +22,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -296,10 +295,11 @@ public final class ResourceContentGameTests {
                 if(!ingredient.isEmpty())h.assertTrue(ingredient.getItems().length>0,"Loaded source recipe has a resolved item/tag ingredient: "+holder.id());
         }
         Set<String> worldOrRuntime=Set.of("fancy_red_ore","nether_adamantium_ore","maple_log","maple_leaves","maple_sapling",
-                "voucher_fishing","voucher_planting","voucher_villager","crossbow","iron_bucket_helmet","wither_treasure");
+                "voucher_fishing","voucher_planting","voucher_villager","crossbow","wither_treasure");
         // WitherEncounterGameTests audits the treasure's enhanced-only death-event acquisition route.
         for(var entry:BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id=entry.getKey().location();Item item=entry.getValue();if(!id.getNamespace().equals(ModernIte.MOD_ID)||item instanceof SpawnEggItem)continue;
+            if (item == ExtremeContent.BUCKET_HELMET.get()) continue; // Worn by the bucket zombie.
             h.assertTrue(results.contains(item)||worldOrRuntime.contains(id.getPath())||item instanceof EnhanceGemItem gem&&gem.rank==1,
                     "Every available extension item has a loaded recipe or a specifically audited runtime route: "+id);
         }
@@ -325,12 +325,12 @@ public final class ResourceContentGameTests {
         var leaves=ExtremeContent.MAPLE_LEAVES.get().defaultBlockState();BlockPos pos=h.absolutePos(new BlockPos(1,1,1));int saplings=0;
         for(int i=0;i<400;i++)for(ItemStack drop:Block.getDrops(leaves,h.getLevel(),pos,null))if(drop.is(ExtremeContent.MAPLE_SAPLING.get().asItem()))saplings+=drop.getCount();
         h.assertTrue(saplings>0,"Actual natural maple-leaf loot can renew the tree from saplings");
-        for(ExtremeKind kind:new ExtremeKind[]{ExtremeKind.ZOMBIE_IRON_BUCKET}) {
-            var mob=ExtremeMobs.type(kind).create(h.getLevel());MobAbilities.initialize(mob,(ExtremeMob)mob);
-            var slot=EquipmentSlot.HEAD;
-            h.assertTrue(mob.getItemBySlot(slot).is(ExtremeContent.BUCKET_HELMET.get()),"Non-craftable equipment is really equipped by its natural source creature");
-            var saved=new CompoundTag();mob.saveWithoutId(saved);
-            h.assertTrue(saved.getList("ArmorDropChances",Tag.TAG_FLOAT).getFloat(3)>0,"Source creature retains a positive natural equipment drop chance");mob.discard();
-        }h.succeed();
+        var mob = ExtremeMobs.type(ExtremeKind.ZOMBIE_IRON_BUCKET).create(h.getLevel());
+        MobAbilities.initialize(mob, (ExtremeMob) mob);
+        var helmet = mob.getItemBySlot(EquipmentSlot.HEAD);
+        h.assertTrue(helmet.is(ExtremeContent.BUCKET_HELMET.get()) && !MobEquipmentDrops.canDrop(mob, 1F, helmet),
+                "The bucket zombie wears its iron helmet but cannot drop it as natural equipment");
+        mob.discard();
+        h.succeed();
     }
 }
