@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -19,19 +20,34 @@ import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /** Live socket and forging effects; neither system writes ordinary enchantments. @author NingMeng123 */
 public final class GearEvents {
     private GearEvents() {}
+
+    @SubscribeEvent
+    public static void tickStation(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (!player.level().isClientSide && player.containerMenu instanceof GearStationMenu menu) menu.tick(player);
+    }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void attributes(ItemAttributeModifierEvent event) {
         ItemStack stack = event.getItemStack();
-        if (!ExtremeGear.socketable(stack)) return;
+        if (ExtremeGear.socketable(stack)) socketAndForgeAttributes(event, stack);
+        long kills = WeaponKillGrowth.kills(stack);
+        if (kills > 0 && GearProgression.canKill(stack)) {
+            event.addModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(ExtremeGear.id("weapon_kill_damage"),
+                    WeaponKillGrowth.bonus(kills), AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        }
+    }
+
+    private static void socketAndForgeAttributes(ItemAttributeModifierEvent event, ItemStack stack) {
         double factor = GearMath.enhanceFactor(ExtremeGear.grade(stack));
         double attack = ExtremeGear.activeRank(stack, GemType.DAMAGE);
         if (GearProgression.canKill(stack)) {
             double base = 1;
-            for (var entry : List.copyOf(event.getModifiers())) if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)
+            for (var entry : event.getModifiers()) if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)
                     && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) base += entry.modifier().amount();
             attack += Math.max(0, base) * factor;
         }
@@ -51,6 +67,13 @@ public final class GearEvents {
                     + (factor * base * .68 + ExtremeGear.grade(stack) / 3D) * .75;
             if (protection > 0) event.addModifier(Attributes.ARMOR, new AttributeModifier(ExtremeGear.id("socket_armor_" + armor.getEquipmentSlot().getName()), protection,
                     AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.bySlot(armor.getEquipmentSlot()));
+        }
+    }
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void projectileDamage(LivingIncomingDamageEvent event) {
+        if (event.getAmount() > 0 && event.getSource().getDirectEntity() instanceof Projectile projectile) {
+            double bonus = WeaponKillGrowth.projectileBonus(projectile);
+            if (bonus > 0) event.setAmount((float)(event.getAmount() + bonus));
         }
     }
     @SubscribeEvent(priority = EventPriority.NORMAL)
@@ -76,6 +99,11 @@ public final class GearEvents {
     @SubscribeEvent
     public static void tooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        long kills = WeaponKillGrowth.kills(stack);
+        if (kills > 0 && GearProgression.canKill(stack)) {
+            event.getToolTip().add(Component.translatable("tooltip.modern_ite.weapon_kills", kills, WeaponKillGrowth.displayBonus(kills))
+                    .withStyle(ChatFormatting.DARK_GREEN));
+        }
         if (!ExtremeGear.socketable(stack)) return;
         int grade = ExtremeGear.grade(stack), grindings = stack.getOrDefault(ExtremeGear.GRINDINGS.get(), 0);
         if (grade > 0) event.getToolTip().add(Component.translatable("tooltip.modern_ite.forge_grade", grade,

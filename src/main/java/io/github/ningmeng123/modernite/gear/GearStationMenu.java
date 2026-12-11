@@ -27,11 +27,7 @@ public final class GearStationMenu extends AbstractContainerMenu {
             int index = i; int[] pos = (gemMode ? gemPositions : forgePositions)[i];
             addSlot(new Slot(station, index, pos[0], pos[1]) {
                 @Override public boolean mayPlace(ItemStack stack) {
-                    if (locked()) return false;
-                    if (station instanceof GearStationEntity actual) return actual.canPlaceItem(index, stack);
-                    if (!gemMode) return index != 8;
-                    return index == 0 ? ExtremeGear.socketable(stack)
-                            : ExtremeGear.canSocketGem(station.getItem(0), stack, index - 1);
+                    return !locked() && GearStationInventory.accepts(gemMode, station.getItem(0), index, stack);
                 }
                 @Override public boolean mayPickup(Player player) { return !locked() && super.mayPickup(player); }
                 @Override public int getMaxStackSize() { return gemMode || index >= 5 ? 1 : 64; }
@@ -45,11 +41,22 @@ public final class GearStationMenu extends AbstractContainerMenu {
     public boolean locked() { return !gemMode && data.get(3) == 1; }
     @Override public boolean stillValid(Player player) { return station.stillValid(player); }
     @Override public boolean clickMenuButton(Player player, int button) {
-        if (button != 0 || gemMode || !stillValid(player) || !(station instanceof GearStationEntity entity)) return false;
-        entity.start(); return true;
+        if (button != 0 || gemMode || !stillValid(player) || !(station instanceof GearStationInventory work)) return false;
+        work.start(); return true;
+    }
+    void tick(Player player) {
+        if (station instanceof GearStationInventory work && work.running() && stillValid(player)) work.tick();
+    }
+    @Override public void removed(Player player) {
+        super.removed(player);
+        if (station instanceof GearStationInventory work && !player.level().isClientSide) {
+            work.cancel();
+            // Slot zero leaves first, taking all its projected gems with it.
+            clearContainer(player, work);
+        }
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || index < 9 && locked()) return ItemStack.EMPTY;
+        if (index < 0 || index >= slots.size() || locked()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
         if (!slot.hasItem() || !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack original = slot.getItem().copy(); ItemStack moving = original.copy();

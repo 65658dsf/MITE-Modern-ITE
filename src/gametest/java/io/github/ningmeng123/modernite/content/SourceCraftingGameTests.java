@@ -11,6 +11,10 @@ import io.github.ningmeng123.mite.crafting.TimedCraftingController;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRecipes;
 import io.github.ningmeng123.mite.crafting.TimedCraftingRules;
 import io.github.ningmeng123.mite.crafting.WorkbenchRules;
+import io.github.ningmeng123.mite.integration.jei.WorkbenchJeiRecipes;
+import io.github.ningmeng123.mite.phantom.PhantomBladeRecipe;
+import io.github.ningmeng123.mite.registry.MiteMetalBlocks;
+import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import io.github.ningmeng123.mite.registry.MiteItems;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
 import io.github.ningmeng123.mite.registry.MiteWorkbenches;
@@ -70,6 +74,43 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 @PrefixGameTestTemplate(false)
 public final class SourceCraftingGameTests {
     private SourceCraftingGameTests() {}
+
+    @GameTest(template = "gear_empty")
+    public static void starterPhantomBladesConsumeEightSwordsAroundOneBlockAtTheWorkbench(GameTestHelper h) {
+        var level = h.getLevel();
+        var blocks = Map.of("copper", Items.COPPER_BLOCK, "silver", MiteMetalBlocks.STORAGE.get("silver").get().asItem(),
+                "gold", Items.GOLD_BLOCK, "rusted_iron", Items.RAW_IRON_BLOCK);
+        var bench = MiteWorkbenches.TABLES.get("copper");
+        var copperRule = TimedCraftingRecipes.get(ResourceLocation.parse("mite:copper_phantom_blade"));
+        var pages = WorkbenchJeiRecipes.index(level).recipes();
+        try (Session session = new Session(h, true)) {
+            level.setBlockAndUpdate(session.table, bench.get().defaultBlockState());
+            for (var entry : blocks.entrySet()) {
+                session.clear();
+                Item blade = MitePhantomBlades.get(entry.getKey());
+                Item sword = MitePhantomBlades.sword(entry.getKey());
+                for (int slot = 1; slot < 9; slot++) {
+                    session.grid.setItem(slot, new ItemStack(slot == 4 ? entry.getValue() : sword));
+                }
+                h.assertFalse(session.menu.getSlot(0).getItem().is(blade), "Seven swords cannot make " + blade);
+                session.grid.setItem(0, new ItemStack(sword));
+                session.grid.setItem(4, new ItemStack(Items.STONE));
+                h.assertFalse(session.menu.getSlot(0).getItem().is(blade), "The center must match the swords for " + blade);
+                session.grid.setItem(4, new ItemStack(entry.getValue()));
+                var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, session.grid.asCraftInput(), level).orElseThrow();
+                h.assertTrue(recipe.value() instanceof PhantomBladeRecipe && !recipe.value().canCraftInDimensions(2, 2)
+                        && session.menu.getSlot(0).getItem().is(blade), "The full 3x3 ring previews " + blade);
+                var page = pages.stream().filter(p -> p.source().id().equals(recipe.id()) && p.workstationId().equals(bench.getId().toString()))
+                        .findFirst().orElseThrow();
+                h.assertTrue(page.width() == 3 && page.height() == 3 && copperRule.equals(page.rule()),
+                        "The workbench page uses the copper ring's shape and timing for " + blade);
+                session.menu.clicked(0, 0, ClickType.PICKUP, session.player);
+                session.finishBatch(0, blade, 1);
+                h.assertTrue(session.grid.isEmpty(), "The workbench consumes all eight swords and the block for " + blade);
+            }
+        }
+        h.succeed();
+    }
 
     @GameTest(template = "gear_empty")
     public static void everyTorchBundleVariantWaitsAndConsumesOnlyAtTheFinalTick(GameTestHelper h) {

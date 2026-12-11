@@ -44,10 +44,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class GearGameTests {
     private GearGameTests() {}
-    private static GearStationEntity station(GameTestHelper h, boolean forge) {
+    private static GearStationInventory station(GameTestHelper h, boolean forge) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, (forge ? ExtremeGear.FORGES.get(3).get() : ExtremeGear.GEM_SETTING.get()).defaultBlockState());
-        return (GearStationEntity)h.getLevel().getBlockEntity(pos);
+        return ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
     }
     @GameTest(template = "gear_empty")
     public static void takingSocketedEquipmentCannotAlsoTakeProjectedGems(GameTestHelper h) {
@@ -355,7 +355,7 @@ public final class GearGameTests {
                 && ItemStack.matches(armor, before), "A mixed-format conversion preserves its source and capped growth progress");
         h.succeed();
     }
-    private static GearStationEntity preparedForge(GameTestHelper h) {
+    private static GearStationInventory preparedForge(GameTestHelper h) {
         var station = station(h, true);
         station.setItem(5, new ItemStack(Items.IRON_SWORD)); station.setItem(6, new ItemStack(MiteTools.get("vibranium_axe")));
         station.setItem(7, new ItemStack(MiteTools.get("vibranium_war_hammer")));
@@ -366,9 +366,9 @@ public final class GearGameTests {
     public static void savedForgeSuccessConsumesMaterialsAndLocksSlots(GameTestHelper h) {
         var station = preparedForge(h); station.start();
         h.assertTrue(station.running() && station.removeItem(5, 1).isEmpty() && !station.canPlaceItem(0, new ItemStack(Items.DIRT)), "Active operations lock equipment and material slots");
-        var saved = station.saveWithoutMetadata(h.getLevel().registryAccess()); saved.putBoolean("doomed", false);
-        station.loadWithComponents(saved, h.getLevel().registryAccess());
-        for (int i = 0; i < 2500 && station.running(); i++) GearStationEntity.serverTick(h.getLevel(), station.getBlockPos(), station.getBlockState(), station);
+        var saved = station.save(h.getLevel().registryAccess()); saved.putBoolean("doomed", false);
+        station.load(saved, h.getLevel().registryAccess());
+        for (int i = 0; i < 2500 && station.running(); i++) station.tick();
         h.assertTrue(station.getItem(5).isEmpty() && ExtremeGear.grade(station.getItem(8)) == 1, "Successful saved operation produces one actual upgraded item");
         h.assertTrue(station.getItem(0).isEmpty() && station.getItem(1).isEmpty() && station.getItem(2).isEmpty(), "Materials are consumed exactly once");
         h.assertTrue(station.getItem(6).getDamageValue() == 2048 && station.getItem(7).getDamageValue() == 2048, "Source tool durability costs are paid");
@@ -378,9 +378,9 @@ public final class GearGameTests {
     public static void forgeFailureKeepsGradeAndCostsRemainingDurability(GameTestHelper h) {
         var station = preparedForge(h); ItemStack target = station.getItem(5); target.setDamageValue(100);
         int remaining = target.getMaxDamage() - target.getDamageValue(); station.start();
-        var saved = station.saveWithoutMetadata(h.getLevel().registryAccess()); saved.putBoolean("doomed", true); saved.putInt("fail_at", 1);
-        station.loadWithComponents(saved, h.getLevel().registryAccess());
-        GearStationEntity.serverTick(h.getLevel(), station.getBlockPos(), station.getBlockState(), station);
+        var saved = station.save(h.getLevel().registryAccess()); saved.putBoolean("doomed", true); saved.putInt("fail_at", 1);
+        station.load(saved, h.getLevel().registryAccess());
+        station.tick();
         ItemStack failed = station.getItem(5);
         h.assertTrue(!station.running() && station.getItem(8).isEmpty() && ExtremeGear.grade(failed) == 0, "Failure retains the forging grade and actual input");
         h.assertTrue(failed.getMaxDamage() - failed.getDamageValue() == Math.round(remaining * .95F), "Failure takes five percent of remaining durability");

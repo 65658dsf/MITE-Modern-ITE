@@ -60,7 +60,7 @@ public final class NetheriteForgingGameTests {
     public static void highGradeScrapsAreAtomicAndPaidOnSuccessAndFailureAfterReload(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.FORGES.get(3).get().defaultBlockState());
-        var station = (GearStationEntity)h.getLevel().getBlockEntity(pos);
+        var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         player.moveTo(pos.getCenter());
         var menu = new GearStationMenu(87, player.getInventory(), station, station.data, false);
@@ -93,13 +93,13 @@ public final class NetheriteForgingGameTests {
                 station.setItem(4, scraps);
                 h.assertTrue(menu.clickMenuButton(player, 0) && station.running(),
                         "The normal server menu button starts the fully paid high-grade operation");
-                var saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
+                var saved = station.save(h.getLevel().registryAccess());
                 saved.putBoolean("doomed", !success);
                 saved.putInt("fail_at", 8);
-                station.loadWithComponents(saved, h.getLevel().registryAccess());
+                station.load(saved, h.getLevel().registryAccess());
                 int total = station.data.get(2);
                 for (int tick = 0; tick <= total && station.running(); tick++)
-                    GearStationEntity.serverTick(h.getLevel(), pos, station.getBlockState(), station);
+                    station.tick();
                 h.assertTrue(!station.running() && station.data.get(3) == (success ? 2 : 3),
                         "Reload preserves the chosen terminal outcome through the real server tick");
                 for (int slot = 0; slot < 5; slot++) h.assertValueEqual(station.getItem(slot).getCount(), 1,

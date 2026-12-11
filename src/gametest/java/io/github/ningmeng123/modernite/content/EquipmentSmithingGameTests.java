@@ -68,6 +68,65 @@ public final class EquipmentSmithingGameTests {
     private EquipmentSmithingGameTests() {}
 
     @GameTest(template = "gear_empty")
+    public static void phantomBladeUpgradesRequireThePreviousBladeAndPayTwoBlocks(GameTestHelper h) {
+        var level = h.getLevel();
+        var registry = level.getRecipeManager();
+        var starters = List.of("copper", "silver", "gold", "rusted_iron");
+        var pages = SmithingJeiRecipes.index(level).recipes();
+        var smithingRecipes = registry.getAllRecipesFor(RecipeType.SMITHING);
+        for (String starter : starters) {
+            Item blade = item("mite:" + starter + "_phantom_blade");
+            h.assertTrue(smithingRecipes.stream().noneMatch(holder -> holder.value().getResultItem(level.registryAccess()).is(blade))
+                    && pages.stream().noneMatch(page -> page.output().is(blade)), "Workbenches alone make the " + starter + " starter");
+        }
+        try (SmithingSession session = new SmithingSession(h)) {
+            for (int tier = 0; tier < CHAIN.size(); tier++) {
+                String material = CHAIN.get(tier);
+                Item target = item("mite:" + material + "_phantom_blade");
+                Item block = item((tier == 0 ? "minecraft:" : "mite:") + material + "_block");
+                var bases = tier == 0 ? starters : List.of(CHAIN.get(tier - 1));
+                var page = pages.stream().filter(p -> p.output().is(target)).findFirst().orElseThrow();
+                h.assertTrue(page.additions().getFirst().is(block) && page.additions().getFirst().getCount() == 2
+                        && page.bases().size() == bases.size(), "JEI shows the executable payment for " + material);
+                for (String base : bases) {
+                    ItemStack blade = new ItemStack(item("mite:" + base + "_phantom_blade"));
+                    var input = new SmithingRecipeInput(template(), blade, new ItemStack(block, 2));
+                    h.assertTrue(registry.getRecipeFor(RecipeType.SMITHING, input, level).orElseThrow().value()
+                            .getResultItem(level.registryAccess()).is(target), "Valid blade route: " + base + " -> " + material);
+                }
+                if (tier > 0) {
+                    var skipped = new SmithingRecipeInput(template(), new ItemStack(item("mite:copper_phantom_blade")), new ItemStack(block, 2));
+                    h.assertTrue(registry.getRecipeFor(RecipeType.SMITHING, skipped, level).isEmpty(), "Cannot skip directly from copper to " + material);
+                }
+                session.clear();
+                ItemStack blade = new ItemStack(item("mite:" + bases.getFirst() + "_phantom_blade"));
+                var name = Component.literal("Named blade");
+                blade.set(DataComponents.CUSTOM_NAME, name);
+                blade.set(ExtremeGear.WEAPON_KILLS.get(), 10001L);
+                session.menu.getSlot(0).set(template());
+                session.menu.getSlot(1).set(new ItemStack(block));
+                session.menu.getSlot(2).set(new ItemStack(block, 2));
+                h.assertTrue(!session.menu.getSlot(3).hasItem(), "The former block-only input cannot bypass " + material);
+                session.menu.getSlot(1).set(blade);
+                session.menu.getSlot(2).set(new ItemStack(block));
+                h.assertTrue(!session.menu.getSlot(3).hasItem(), "One block cannot start " + material);
+                session.menu.getSlot(2).set(new ItemStack(block, 3));
+                int period = TimedSmithingController.period(session.player, session.menu);
+                h.assertTrue(period > 0 && session.menu.getSlot(3).getItem().is(target), "Timed preview for " + material);
+                session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
+                for (int tick = 0; tick < period; tick++) TimedSmithingController.tick(session.player);
+                ItemStack made = session.menu.getCarried();
+                h.assertTrue(made.is(target) && made.getCount() == 1 && made.getHoverName().equals(name)
+                                && made.getOrDefault(ExtremeGear.WEAPON_KILLS.get(), 0L) == 10001L
+                                && !session.menu.getSlot(0).hasItem() && !session.menu.getSlot(1).hasItem()
+                                && session.menu.getSlot(2).getItem().getCount() == 1,
+                        "Finishing consumes the template, predecessor and exactly two blocks for " + material);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
     public static void armorAndShieldCatalogsKeepEveryAvailableSingleMaterialStage(GameTestHelper h) {
         var manager = h.getLevel().getRecipeManager();
         int checked = 0;
@@ -159,22 +218,20 @@ public final class EquipmentSmithingGameTests {
                 session.clear();
                 boolean shift = slot.equals("chestplate");
                 int cost = shift ? 7 : 4;
-                int slotPayment = Math.min(cost, 4), reserve = cost - slotPayment;
                 Item target = item("mite:vibranium_" + slot);
                 ItemStack source = personalEquipment(item("mite:adamantium_" + slot));
                 ItemStack before = source.copy();
-                if (reserve > 0) session.player.getInventory().setItem(0, new ItemStack(ingot("vibranium"), reserve - 1));
+                session.player.getInventory().setItem(0, new ItemStack(ingot("vibranium")));
                 session.player.getInventory().setItem(1, new ItemStack(Items.IRON_NUGGET, 3));
                 session.menu.getSlot(0).set(template());
                 session.menu.getSlot(1).set(source);
-                session.menu.getSlot(2).set(new ItemStack(ingot("vibranium"), reserve > 0 ? slotPayment : slotPayment - 1));
+                session.menu.getSlot(2).set(new ItemStack(ingot("vibranium"), cost - 1));
                 h.assertTrue(session.menu.getSlot(3).getItem().isEmpty(), "A payment one ingot below the authored count has no smithing result: " + slot);
                 session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
                 h.assertTrue(session.menu.quickMoveStack(session.player, 3).isEmpty() && !TimedSmithingController.isActive(session.player),
                         "Underfunded normal and shift-click attempts cannot start an armor upgrade");
-                if (reserve > 0) session.player.getInventory().setItem(0, new ItemStack(ingot("vibranium"), reserve));
-                session.menu.getSlot(2).set(new ItemStack(ingot("vibranium"), slotPayment));
-                h.assertTrue(session.menu.getSlot(3).getItem().is(target), "Legal input stacks plus the exact matching inventory reserve create the armor preview");
+                session.menu.getSlot(2).set(new ItemStack(ingot("vibranium"), cost));
+                h.assertTrue(session.menu.getSlot(3).getItem().is(target), "The full payment in the addition slot creates the armor preview");
                 assertPreserved(h, before, session.menu.getSlot(3).getItem());
                 int period = TimedSmithingController.period(session.player, session.menu);
                 if (shift) session.menu.quickMoveStack(session.player, 3);
@@ -183,15 +240,15 @@ public final class EquipmentSmithingGameTests {
                 for (int tick = 1; tick < period; tick++) TimedSmithingController.tick(session.player);
                 h.assertTrue(session.menu.getCarried().isEmpty() && session.player.getInventory().countItem(target) == 0
                                 && ItemStack.matches(session.menu.getSlot(1).getItem(), before)
-                                && session.menu.getSlot(0).getItem().getCount() == 1 && session.menu.getSlot(2).getItem().getCount() == slotPayment
-                                && session.player.getInventory().countItem(ingot("vibranium")) == reserve,
-                        "Before the final tick the source, template, slot ingots and reserved ingots remain untouched");
+                                && session.menu.getSlot(0).getItem().getCount() == 1 && session.menu.getSlot(2).getItem().getCount() == cost
+                                && session.player.getInventory().countItem(ingot("vibranium")) == 1,
+                        "Before the final tick all materials remain in their original slots");
                 TimedSmithingController.tick(session.player);
                 ItemStack output = shift ? session.player.getInventory().items.stream().filter(stack -> stack.is(target)).findFirst().orElseThrow()
                         : session.menu.getCarried();
                 h.assertTrue(output.is(target) && output.getCount() == 1 && session.menu.getSlot(0).getItem().isEmpty()
                                 && session.menu.getSlot(1).getItem().isEmpty() && session.menu.getSlot(2).getItem().isEmpty()
-                                && session.player.getInventory().countItem(ingot("vibranium")) == 0
+                                && session.player.getInventory().countItem(ingot("vibranium")) == 1
                                 && session.player.getInventory().countItem(Items.IRON_NUGGET) == 3,
                         "Completion consumes exactly four or seven vibranium ingots and one template/source while retaining unrelated resources");
                 assertPreserved(h, before, output);

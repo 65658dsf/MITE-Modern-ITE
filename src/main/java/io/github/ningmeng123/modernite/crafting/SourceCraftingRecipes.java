@@ -7,15 +7,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 /** Whole-batch ITE/Extreme manufacturing rules shared by players, automation and JEI. @author NingMeng123 */
 public final class SourceCraftingRecipes {
     private static final Map<ResourceLocation, TimedCraftingRecipes.Rule> RULES = load();
+    private static final ResourceLocation COPPER_BLADE = ResourceLocation.parse("mite:copper_phantom_blade");
+    private static final Set<ResourceLocation> COPPER_BLADE_VARIANTS = Set.of(
+            ResourceLocation.parse("mite:silver_phantom_blade"), ResourceLocation.parse("mite:gold_phantom_blade"),
+            ResourceLocation.parse("mite:rusted_iron_phantom_blade"));
 
     private SourceCraftingRecipes() {}
 
     public static TimedCraftingRecipes.Rule get(ResourceLocation recipe) {
+        if (COPPER_BLADE_VARIANTS.contains(recipe)) return TimedCraftingRecipes.get(COPPER_BLADE);
         return RULES.get(recipe);
     }
 

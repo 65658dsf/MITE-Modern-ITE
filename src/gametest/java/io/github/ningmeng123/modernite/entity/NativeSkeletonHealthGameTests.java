@@ -286,7 +286,7 @@ public final class NativeSkeletonHealthGameTests {
             historyDirty = history.isDirty();
             var source = MiteConfig.effectiveSnapshot();
             MiteConfig.receiveServerSnapshot(new MiteConfig.Snapshot(source.ores(), 1D, 1D, 1D,
-                    source.reachMultiplier(), source.reachReduction(), source.heightPenalty(), source.underworldTrials(), source.overworldTrials(),
+                    source.reachMultiplier(), source.reachReduction(), source.underworldTrials(), source.overworldTrials(),
                     source.caps(), source.disabled(), growth, source.oreCandidates(), source.oreChances(),
                     source.overworldOreCandidates(), source.overworldOreChances(), source.overworldOres(), source.enchantmentChances(),
                     source.monsterSpawnRates(), source.oreHeights(), source.overworldOreHeights(), source.spawningSettings(),

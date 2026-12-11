@@ -31,17 +31,17 @@ public final class ForgeRecipes {
     private static Cost c(String id, int count) { return new Cost(id, count); }
     private static Cost stone(int tier, int count) { return c("modern_ite:" + List.of("iron", "mithril", "adamantium").get(tier) + "_enhance_stone", count); }
     private record Payment(int[] remaining, boolean universal) {}
-    public static boolean has(GearStationEntity station) { return allocation(station) != null; }
-    public static boolean usesUniversal(GearStationEntity station) {
+    public static boolean has(GearStationInventory station) { return allocation(station) != null; }
+    public static boolean usesUniversal(GearStationInventory station) {
         Payment payment = allocation(station); return payment != null && payment.universal();
     }
-    public static boolean consume(GearStationEntity station, boolean commit) {
+    public static boolean consume(GearStationInventory station, boolean commit) {
         Payment payment = allocation(station);
         if (payment == null) return false;
         if (commit) for (int slot = 0; slot < 5; slot++) station.getItem(slot).setCount(payment.remaining()[slot]);
         return true;
     }
-    private static Payment allocation(GearStationEntity station) {
+    private static Payment allocation(GearStationInventory station) {
         List<Cost> needs = costs(ExtremeGear.grade(station.getItem(5)));
         if (needs.isEmpty()) return null;
         int[] remaining = new int[5];

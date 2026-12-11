@@ -25,11 +25,10 @@ public final class ForgingFeedbackGameTests {
 
     private ForgingFeedbackGameTests() {}
 
-    private static GearStationEntity preparedForge(GameTestHelper h, int tier) {
+    private static GearStationInventory preparedForge(GameTestHelper h, int tier) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
-        if (h.getLevel().getBlockEntity(pos) instanceof GearStationEntity previous) previous.clearContent();
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.FORGES.get(tier).get().defaultBlockState());
-        var station = (GearStationEntity) h.getLevel().getBlockEntity(pos);
+        var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
         station.setItem(0, new ItemStack(Items.GOLD_INGOT));
         station.setItem(1, new ItemStack(Items.IRON_INGOT));
         station.setItem(2, new ItemStack(ExtremeGear.STONES.get(0).get()));
@@ -43,7 +42,7 @@ public final class ForgingFeedbackGameTests {
         private final List<PlayedSound> sounds = new ArrayList<>();
         private final Consumer<PlayLevelSoundEvent.AtPosition> listener;
 
-        SoundCapture(GameTestHelper h, GearStationEntity station) {
+        SoundCapture(GameTestHelper h, GearStationInventory station) {
             listener = event -> {
                 if (event.getLevel() == h.getLevel() && event.getPosition().equals(station.getBlockPos().getCenter())
                         && event.getSound() != null)
@@ -56,9 +55,9 @@ public final class ForgingFeedbackGameTests {
         @Override public void close() { NeoForge.EVENT_BUS.unregister(listener); }
     }
 
-    private static void tick(GameTestHelper h, GearStationEntity station, int count) {
+    private static void tick(GameTestHelper h, GearStationInventory station, int count) {
         for (int i = 0; i < count; i++)
-            GearStationEntity.serverTick(h.getLevel(), station.getBlockPos(), station.getBlockState(), station);
+            station.tick();
     }
 
     @GameTest(template = "gear_empty")
@@ -67,16 +66,16 @@ public final class ForgingFeedbackGameTests {
             var station = preparedForge(h, tier);
             station.start();
             h.assertTrue(station.running(), "Every registered forge tier starts a valid iron operation");
-            var saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
+            var saved = station.save(h.getLevel().registryAccess());
             saved.putBoolean("doomed", false);
-            station.loadWithComponents(saved, h.getLevel().registryAccess());
+            station.load(saved, h.getLevel().registryAccess());
             try (var capture = new SoundCapture(h, station)) {
                 tick(h, station, 8);
                 h.assertTrue(capture.sounds.size() == 1 && capture.sounds.getFirst().progress() == 8,
                         "Actual forge work plays its first strike at the visible hammer's contact tick");
 
-                saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
-                station.loadWithComponents(saved, h.getLevel().registryAccess());
+                saved = station.save(h.getLevel().registryAccess());
+                station.load(saved, h.getLevel().registryAccess());
                 tick(h, station, 48);
                 h.assertTrue(capture.sounds.stream().map(PlayedSound::progress).toList().equals(List.of(8, 32, 56)),
                         "Reload resumes the strike cadence without repeating the previous contact sound");
@@ -112,10 +111,10 @@ public final class ForgingFeedbackGameTests {
         station.getItem(5).setDamageValue(100);
         int remaining = station.getItem(5).getMaxDamage() - station.getItem(5).getDamageValue();
         station.start();
-        var saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
+        var saved = station.save(h.getLevel().registryAccess());
         saved.putBoolean("doomed", true);
         saved.putInt("fail_at", 8);
-        station.loadWithComponents(saved, h.getLevel().registryAccess());
+        station.load(saved, h.getLevel().registryAccess());
         try (var capture = new SoundCapture(h, station)) {
             tick(h, station, 8);
             h.assertTrue(capture.sounds.size() == 1 && capture.sounds.getFirst().sound() == SoundEvents.ANVIL_BREAK
@@ -143,7 +142,7 @@ public final class ForgingFeedbackGameTests {
         BlockPos pos = station.getBlockPos();
         station.clearContent();
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.GEM_SETTING.get().defaultBlockState());
-        var gem = (GearStationEntity) h.getLevel().getBlockEntity(pos);
+        var gem = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
         gem.setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
         gem.setItem(1, ExtremeGear.gem(GemType.HEALTH, 6));
         gem.start();

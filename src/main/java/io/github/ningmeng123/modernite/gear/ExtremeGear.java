@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.gear;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.progression.GearModifier;
 import io.github.ningmeng123.mite.progression.GearProgression;
@@ -72,6 +73,10 @@ public final class ExtremeGear {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> FORGE_GRADE =
             COMPONENTS.registerComponentType("forge_grade_v1", builder -> builder.persistent(Codec.intRange(0, 10))
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> WEAPON_KILLS =
+            COMPONENTS.registerComponentType("weapon_kills", builder -> builder.persistent(Codec.LONG.validate(kills ->
+                            kills >= 0 ? DataResult.success(kills) : DataResult.error(() -> "Negative weapon kill count")))
+                    .networkSynchronized(ByteBufCodecs.VAR_LONG));
     public static final List<DeferredItem<EnhanceGemItem>> GEMS = new ArrayList<>();
     public static final List<DeferredItem<Item>> SHARDS = new ArrayList<>();
     public static final List<DeferredItem<Item>> STONES = new ArrayList<>();
@@ -193,6 +198,7 @@ public final class ExtremeGear {
     }
     public static long gearExperience(ItemStack stack, long original) { return experience(stack, original); }
     public static void preserve(ItemStack source, ItemStack result) {
+        if (GearProgression.canKill(result)) copy(WEAPON_KILLS.get(), source, result);
         if (!socketable(result)) return;
         copy(SOCKETS.get(), source, result); copy(GRINDINGS.get(), source, result); copy(FORGE_GRADE.get(), source, result);
     }

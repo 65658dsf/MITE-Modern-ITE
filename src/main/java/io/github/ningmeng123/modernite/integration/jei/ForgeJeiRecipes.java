@@ -8,6 +8,7 @@ import io.github.ningmeng123.modernite.gear.ExtremeGear;
 import io.github.ningmeng123.modernite.gear.ForgeRecipes;
 import io.github.ningmeng123.modernite.gear.GearMath;
 import io.github.ningmeng123.modernite.gear.GearStationEntity;
+import io.github.ningmeng123.modernite.gear.GearStationInventory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -115,7 +116,7 @@ public final class ForgeJeiRecipes {
         if (axes.isEmpty() || hammers.isEmpty() || ForgeRecipes.costs(inputGrade).isEmpty())
             throw new IllegalArgumentException("No usable forging tools or materials for grade " + inputGrade);
         var forge = ExtremeGear.FORGES.getLast().get();
-        GearStationEntity station = new GearStationEntity(BlockPos.ZERO, forge.defaultBlockState());
+        var station = new GearStationInventory(new GearStationEntity(BlockPos.ZERO, forge.defaultBlockState()));
         ItemStack target = new ItemStack(Items.IRON_SWORD);
         target.set(ExtremeGear.FORGE_GRADE.get(), inputGrade);
         station.setItem(5, target);

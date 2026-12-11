@@ -39,7 +39,7 @@ public final class ForgeRepairGameTests {
         for (Item item : List.of(MiteTools.get("mithril_pickaxe"), MiteArmorContent.get("mite:mithril_chestplate"), club)) {
             BlockPos forgePos = h.absolutePos(new BlockPos(1, 1, 1));
             h.getLevel().setBlockAndUpdate(forgePos, ExtremeGear.FORGES.get(3).get().defaultBlockState());
-            var forge = (GearStationEntity) h.getLevel().getBlockEntity(forgePos);
+            var forge = ((GearStationEntity)h.getLevel().getBlockEntity(forgePos)).openInventory();
             ItemStack target = new ItemStack(item);
             target.set(ExtremeGear.FORGE_GRADE.get(), 3);
             EquipmentDurability.setQuality(target, Quality.FINE);
@@ -53,11 +53,11 @@ public final class ForgeRepairGameTests {
             forge.setItem(2, new ItemStack(ExtremeGear.STONES.get(0).get(), 2));
             forge.start();
             h.assertTrue(forge.running(), "The actual fourth-upgrade operation starts");
-            var saved = forge.saveWithoutMetadata(h.getLevel().registryAccess());
+            var saved = forge.save(h.getLevel().registryAccess());
             saved.putBoolean("doomed", false);
-            forge.loadWithComponents(saved, h.getLevel().registryAccess());
+            forge.load(saved, h.getLevel().registryAccess());
             for (int tick = 0; tick < 2500 && forge.running(); tick++)
-                GearStationEntity.serverTick(h.getLevel(), forgePos, forge.getBlockState(), forge);
+                forge.tick();
             ItemStack forged = forge.removeItem(8, 1);
             h.assertTrue(!forged.isEmpty() && ExtremeGear.grade(forged) == 4
                     && EquipmentDurability.quality(forged) == Quality.EXCELLENT, "The real forge awards grade four and excellent quality");

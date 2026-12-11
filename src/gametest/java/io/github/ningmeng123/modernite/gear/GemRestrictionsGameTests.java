@@ -36,7 +36,7 @@ public final class GemRestrictionsGameTests {
     public static void allGemTypesRespectArmorPartsThroughBothMenusAndDirectInsertion(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.GEM_SETTING.get().defaultBlockState());
-        var station = (GearStationEntity) h.getLevel().getBlockEntity(pos);
+        var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         var server = new GearStationMenu(1, player.getInventory(), station, station.data, true);
         var projected = new SimpleContainer(9);
@@ -77,7 +77,7 @@ public final class GemRestrictionsGameTests {
     public static void attackSpeedGemAllowsOnePerWeaponAndSurvivesReplacement(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.GEM_SETTING.get().defaultBlockState());
-        var station = (GearStationEntity) h.getLevel().getBlockEntity(pos);
+        var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         var server = new GearStationMenu(1, player.getInventory(), station, station.data, true);
         var projected = new SimpleContainer(9);
@@ -134,7 +134,7 @@ public final class GemRestrictionsGameTests {
 
     @GameTest(template = "gear_empty")
     public static void historicalMisplacedGemsStaySavedAndCanBeTakenOutButCannotBeReinserted(GameTestHelper h) {
-        var station = new GearStationEntity(BlockPos.ZERO, ExtremeGear.GEM_SETTING.get().defaultBlockState());
+        var station = new GearStationEntity(BlockPos.ZERO, ExtremeGear.GEM_SETTING.get().defaultBlockState()).openInventory();
         ItemStack boots = new ItemStack(Items.IRON_BOOTS);
         boots.set(ExtremeGear.SOCKETS.get(), GemSockets.EMPTY.with(0, GemType.FIREPROOF.ordinal() * 6 + 6));
         boots = ItemStack.parse(h.getLevel().registryAccess(), boots.save(h.getLevel().registryAccess())).orElseThrow();

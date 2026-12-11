@@ -48,20 +48,19 @@ public final class ForgeJeiRecipesGameTests {
 
     private ForgeJeiRecipesGameTests() {}
 
-    private static GearStationEntity station(GameTestHelper h, int tier) {
+    private static GearStationInventory station(GameTestHelper h, int tier) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
-        if (h.getLevel().getBlockEntity(pos) instanceof GearStationEntity previous) previous.clearContent();
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.FORGES.get(tier).get().defaultBlockState());
-        return (GearStationEntity) h.getLevel().getBlockEntity(pos);
+        return ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
     }
 
-    private static void prepare(GameTestHelper h, GearStationEntity station, ItemStack input,
+    private static void prepare(GameTestHelper h, GearStationInventory station, ItemStack input,
             List<ItemStack> materials, ItemStack axe, ItemStack hammer) {
         // Reset an unfinished statistics probe through the same saved state used by chunk reloads.
         if (station.running()) {
-            var saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
+            var saved = station.save(h.getLevel().registryAccess());
             saved.putInt("status", 0); saved.putInt("progress", 0); saved.putInt("total", 0);
-            station.loadWithComponents(saved, h.getLevel().registryAccess());
+            station.load(saved, h.getLevel().registryAccess());
         }
         station.clearContent();
         h.assertTrue(materials.size() <= 5, "Every displayed cost fits the five actual material slots");
@@ -69,7 +68,7 @@ public final class ForgeJeiRecipesGameTests {
         station.setItem(5, input.copy()); station.setItem(6, axe.copy()); station.setItem(7, hammer.copy());
     }
 
-    private static void prepare(GameTestHelper h, GearStationEntity station, ForgeJeiRecipe page) {
+    private static void prepare(GameTestHelper h, GearStationInventory station, ForgeJeiRecipe page) {
         prepare(h, station, page.input(), page.materials(),
                 new ItemStack(MiteTools.get("vibranium_axe")), new ItemStack(MiteTools.get("vibranium_war_hammer")));
     }
@@ -93,15 +92,15 @@ public final class ForgeJeiRecipesGameTests {
                 && page.inputGrade() == grade && page.universal() == universal).findFirst().orElseThrow();
     }
 
-    private static ItemStack completeSuccessfully(GameTestHelper h, GearStationEntity station) {
+    private static ItemStack completeSuccessfully(GameTestHelper h, GearStationInventory station) {
         station.start();
         h.assertTrue(station.running(), "The displayed operation starts on the actual server block entity");
-        var saved = station.saveWithoutMetadata(h.getLevel().registryAccess());
+        var saved = station.save(h.getLevel().registryAccess());
         saved.putBoolean("doomed", false);
-        station.loadWithComponents(saved, h.getLevel().registryAccess());
+        station.load(saved, h.getLevel().registryAccess());
         int total = station.data.get(2);
         for (int tick = 0; tick <= total && station.running(); tick++)
-            GearStationEntity.serverTick(h.getLevel(), station.getBlockPos(), station.getBlockState(), station);
+            station.tick();
         h.assertTrue(!station.running() && station.data.get(3) == 2 && station.getItem(5).isEmpty(),
                 "A completed successful operation moves its one equipment item to the output slot");
         return station.getItem(8);
@@ -137,7 +136,7 @@ public final class ForgeJeiRecipesGameTests {
         }
         // Reuse the existing gear fixture position rather than touching neighboring test structures.
         for (int tier = 0; tier < 4; tier++) {
-            GearStationEntity actual = station(h, tier);
+            GearStationInventory actual = station(h, tier);
             for (ForgeJeiRecipe page : pages) {
                 String label = page.itemId() + " +" + page.inputGrade() + " universal=" + page.universal();
                 int expectedTier = TABLE_TIERS_BY_INPUT_GRADE.get(page.inputGrade());
@@ -267,7 +266,7 @@ public final class ForgeJeiRecipesGameTests {
         Quality[] rewards = {null, Quality.FINE, Quality.FINE, Quality.EXCELLENT, Quality.EXCELLENT,
                 Quality.SUPERB, Quality.SUPERB, Quality.MASTERWORK, Quality.MASTERWORK, Quality.LEGENDARY};
         for (int grade = 0; grade < 10; grade++) for (boolean universal : List.of(false, true)) {
-            GearStationEntity station = station(h, TABLE_TIERS_BY_INPUT_GRADE.get(grade));
+            GearStationInventory station = station(h, TABLE_TIERS_BY_INPUT_GRADE.get(grade));
             ForgeJeiRecipe page = vibraniumPage(pages, grade, universal);
             ItemStack inputBefore = page.input().copy(), outputBefore = page.output().copy();
             h.assertTrue(page.input() != page.output(), "Input and output are independent item stacks");

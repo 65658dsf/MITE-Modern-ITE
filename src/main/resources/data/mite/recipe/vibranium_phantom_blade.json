@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {"item": "mite:equipment_upgrade_smithing_template"},
+  "base": {"item": "mite:adamantium_phantom_blade"},
+  "addition": {"item": "mite:vibranium_block"},
+  "result": {"id": "mite:vibranium_phantom_blade", "count": 1}
+}

@@ -216,6 +216,7 @@
   "tooltip.modern_ite.gem_highest": "同件装备相同类型仅最高阶生效，可在镶嵌台取出",
   "tooltip.modern_ite.enhance_stone": "用于独立强化锻造台，查看强化按钮可见本次需求",
   "tooltip.modern_ite.universal_stone": "可替代任意强化石，基础失败率 50％",
+  "tooltip.modern_ite.weapon_kills": "怪物击杀 %s（攻击力 +%s）",
   "tooltip.modern_ite.forge_grade": "独立锻造等级：%s（增强 %s%%）",
   "tooltip.modern_ite.grindings": "历史磨具使用：%s/3（不增加成长上限）",
   "tooltip.modern_ite.socket": "镶嵌：%s %s",

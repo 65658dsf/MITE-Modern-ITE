@@ -216,6 +216,7 @@
   "tooltip.modern_ite.gem_highest": "Highest rank of each type per item applies. Remove at a gem table.",
   "tooltip.modern_ite.enhance_stone": "Used at a forging table; hover Forge for the required materials.",
   "tooltip.modern_ite.universal_stone": "Replaces any enhancement stone; base failure chance 50 percent.",
+  "tooltip.modern_ite.weapon_kills": "Monster kills: %s (+%s attack damage)",
   "tooltip.modern_ite.forge_grade": "Forging grade: %s (%s%% enhancement)",
   "tooltip.modern_ite.grindings": "Historical grinding uses: %s/3 (no growth cap increase)",
   "tooltip.modern_ite.socket": "Socketed: %s %s",

@@ -1,0 +1,11 @@
+{
+  "type": "mite:phantom_blade",
+  "category": "equipment",
+  "group": "mite_phantom_blades",
+  "key": {
+    "S": {"item": "mite:silver_sword"},
+    "C": {"item": "mite:silver_block"}
+  },
+  "pattern": ["SSS", "SCS", "SSS"],
+  "result": {"id": "mite:silver_phantom_blade", "count": 1}
+}

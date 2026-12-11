@@ -1,0 +1,4 @@
+{
+  "item.mite.smithing_template.equipment_upgrade.base_slot_description": "放入要升级的金属装备或幻灵刃",
+  "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "装备升级放入所需数量的金属锭，幻灵刃升级放入两个目标材质的金属块"
+}
