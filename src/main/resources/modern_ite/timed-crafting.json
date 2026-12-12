@@ -6,7 +6,7 @@
     "Difficulty is per whole recipe batch, never multiplied by output count; existing base level, quality, bench, curse and beacon speed modifiers remain authoritative.",
     "The source minimum manufacturing period is 25 ticks, including the 1E-9 torch-bundle unpacking difficulty.",
     "Gem upgrades preserve the old counted-stack expansion into three components; mithril lanterns use crafted light cores, adamantium lanterns use the source dynamic-core recipe, and vibranium lanterns adapt the source upgrade layout. The metal upgrading furnace uses explicitly identified modern ingredients.",
-    "Coverage: 173 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
+    "Coverage: 174 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
     "Maintenance, smithing, smelting and metal conversion recipes use their respective existing controllers and are outside this static crafting table."
   ],
   "components": {
@@ -196,27 +196,27 @@
     },
     "modern_ite:gem_attack_speed_1": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_attack_speed_2": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_attack_speed_3": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_attack_speed_4": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_attack_speed_5": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_attack_speed_6": {
       "difficulty": 25.0,
-      "evidence": "Modern attack speed gems use the existing enhancement gem component difficulty of 25F"
+      "evidence": "Modern toughness gems use the existing enhancement gem component difficulty of 25F"
     },
     "modern_ite:gem_damage_1": {
       "difficulty": 25.0,
@@ -501,6 +501,10 @@
     "modern_ite:stack_torch": {
       "difficulty": 9.999999717180685e-10,
       "evidence": "Extreme EXItemsRegistryInit.registerItems: Stack_Torch component 1.0E-9F"
+    },
+    "modern_ite:vibranium_furnace": {
+      "difficulty": 800.0,
+      "evidence": "Vibranium furnace block hardness 8F * 100F, as for the forging table upgrades"
     },
     "modern_ite:voucher_fishing": {
       "difficulty": 1.0,
@@ -1523,6 +1527,12 @@
       "required_bench": null,
       "source_order": -1,
       "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 4 * modern_ite:stack_torch (9.999999717180685e-10); Extreme EXItemsRegistryInit.registerRecipes: one to four bundles yield sixteen torches each; oversized batches use the base stacking serializer without changing the torch stack limit"
+    },
+    "modern_ite:vibranium_blast_furnace": {
+      "difficulty": 13600.0,
+      "required_bench": "vibranium",
+      "source_order": -1,
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 4 * minecraft:netherite_ingot (3200.0); 1 * modern_ite:vibranium_furnace (800.0)"
     },
     "modern_ite:vibranium_chest": {
       "difficulty": 409600.0,

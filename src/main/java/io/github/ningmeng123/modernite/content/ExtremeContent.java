@@ -65,8 +65,13 @@ public final class ExtremeContent {
     public static final DeferredBlock<SaplingBlock> MAPLE_SAPLING = block("maple_sapling", () -> new SaplingBlock(MAPLE_GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING)));
     public static final DeferredBlock<SlabBlock> MAPLE_SLAB = block("maple_slab", () -> new SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SLAB)));
     public static final DeferredBlock<StairBlock> MAPLE_STAIRS = block("maple_stairs", () -> new StairBlock(MAPLE_PLANKS.get().defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_STAIRS)));
-    public static final DeferredBlock<VibraniumFurnaceBlock> VIBRANIUM_FURNACE = block("vibranium_furnace", () -> new VibraniumFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.FURNACE).strength(8F)));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VibraniumFurnaceEntity>> FURNACE_ENTITY = TYPES.register("vibranium_furnace", () -> BlockEntityType.Builder.of(VibraniumFurnaceEntity::new, VIBRANIUM_FURNACE.get()).build(null));
+    public static final DeferredBlock<VibraniumFurnaceBlock> VIBRANIUM_FURNACE = block("vibranium_furnace",
+            () -> new VibraniumFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.FURNACE).strength(8F), VibraniumFurnaceBlock.STANDARD));
+    public static final DeferredBlock<VibraniumFurnaceBlock> VIBRANIUM_BLAST_FURNACE = block("vibranium_blast_furnace",
+            () -> new VibraniumFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BLAST_FURNACE).strength(8F), VibraniumFurnaceBlock.BLAST));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VibraniumFurnaceEntity>> FURNACE_ENTITY =
+            TYPES.register("vibranium_furnace", () -> BlockEntityType.Builder.of(VibraniumFurnaceEntity::new,
+                    VIBRANIUM_FURNACE.get(), VIBRANIUM_BLAST_FURNACE.get()).build(null));
     public static final DeferredBlock<VibraniumChestBlock> VIBRANIUM_CHEST = block("vibranium_chest", () -> new VibraniumChestBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHEST).strength(8F)));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VibraniumChestEntity>> CHEST_ENTITY = TYPES.register("vibranium_chest", () -> BlockEntityType.Builder.of(VibraniumChestEntity::new, VIBRANIUM_CHEST.get()).build(null));
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ModernIte.MOD_ID);

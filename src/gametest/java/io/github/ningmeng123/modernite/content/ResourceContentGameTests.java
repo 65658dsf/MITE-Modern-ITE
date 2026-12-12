@@ -101,6 +101,8 @@ public final class ResourceContentGameTests {
         }
         craft(h,"vibranium_furnace","modern_ite:vibranium_furnace",1,new String[]{"VOA","DND","AOV"},
                 Map.of('V',"mite:vibranium_ingot",'O',"minecraft:netherite_ingot",'A',"mite:adamantium_ingot",'D',"minecraft:diamond",'N',"mite:netherrack_furnace"));
+        craft(h,"vibranium_blast_furnace","modern_ite:vibranium_blast_furnace",1,new String[]{" N ","NFN"," N "},
+                Map.of('N',"minecraft:netherite_ingot",'F',"modern_ite:vibranium_furnace"));
         craft(h,"vibranium_chest","modern_ite:vibranium_chest",1,new String[]{"VVV","V V","VVV"},Map.of('V',"mite:vibranium_ingot"));
         craft(h,"maple_planks","modern_ite:maple_planks",4,new String[]{"L"},Map.of('L',"modern_ite:maple_log"));
         craft(h,"maple_slab","modern_ite:maple_slab",6,new String[]{"PPP"},Map.of('P',"modern_ite:maple_planks"));

@@ -1,3 +1,4 @@
 {
-  "jei.modern_ite.vibranium_furnace_bonus": "振金熔炉的冶炼配方显示保证获得的产物。每次完成冶炼还有5%%概率额外获得1件产物（输出槽仍有堆叠空间时），并非固定双倍产出。"
+  "jei.modern_ite.vibranium_furnace_bonus": "振金熔炉的冶炼配方显示保证获得的产物。每次完成冶炼还有5%%概率额外获得1件产物（输出槽仍有堆叠空间时），并非固定双倍产出。",
+  "jei.modern_ite.vibranium_blast_furnace_bonus": "振金高炉的熔炼速度比振金熔炉快 30%%，每批耗时 7.7 秒。最高炉温为 5 级。输出槽有剩余堆叠空间时，每批有 5%% 的概率额外获得 1 件产物。"
 }

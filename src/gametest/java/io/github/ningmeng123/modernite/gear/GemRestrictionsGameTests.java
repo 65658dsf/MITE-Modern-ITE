@@ -44,16 +44,16 @@ public final class GemRestrictionsGameTests {
         ItemStack[] gear = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE),
                 new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE),
                 new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS)};
-        // Explicit source-family expectations: sword, pickaxe, head, chest, legs, feet.
-        String[] allowed = {"damage,effect,durable,attack_speed", "damage,effect,durable", "health,protection,recover,durable,nutrition",
-                "health,protection,recover,durable,fireproof,explosionproof,nutrition",
-                "health,protection,recover,durable,fireproof,explosionproof,nutrition",
-                "health,protection,recover,durable,speed,nutrition"};
+        var tools = List.of(GemType.DAMAGE, GemType.EFFICIENCY, GemType.DURABILITY);
+        var armor = List.of(GemType.HEALTH, GemType.PROTECTION, GemType.RECOVER, GemType.DURABILITY,
+                GemType.NUTRITION, GemType.TOUGHNESS);
         for (int i = 0; i < gear.length; i++) {
             station.setItem(0, gear[i]); projected.setItem(0, gear[i].copy());
             for (GemType type : GemType.values()) for (int rank = 1; rank <= 6; rank++) {
                 ItemStack gem = ExtremeGear.gem(type, rank);
-                boolean expected = List.of(allowed[i].split(",")).contains(type.id);
+                boolean expected = i < 2 ? tools.contains(type) : armor.contains(type)
+                        || (i == 3 || i == 4) && (type == GemType.FIREPROOF || type == GemType.EXPLOSION_PROOF)
+                        || i == 5 && type == GemType.SPEED;
                 for (int slot = 1; slot <= 8; slot++) {
                     h.assertTrue(station.canPlaceItem(slot, gem) == expected
                                     && server.getSlot(slot).mayPlace(gem) == expected
@@ -61,7 +61,19 @@ public final class GemRestrictionsGameTests {
                             "Both menu projections and server policy agree for " + gear[i] + " / " + type);
                     station.setItem(slot, gem);
                     h.assertTrue(station.getItem(slot).isEmpty() != expected, "Direct writes cannot bypass socket restrictions");
+                    if (expected) {
+                        int other = slot % 8 + 1;
+                        projected.setItem(0, gear[i].copy());
+                        for (ItemStack duplicate : List.of(gem, ExtremeGear.gem(type, rank % 6 + 1))) {
+                            h.assertTrue(!station.canPlaceItem(other, duplicate) && !server.getSlot(other).mayPlace(duplicate)
+                                            && !client.getSlot(other).mayPlace(duplicate),
+                                    "All ranks of " + type + " are excluded from a second socket");
+                            station.setItem(other, duplicate);
+                            h.assertTrue(station.getItem(other).isEmpty(), "Direct writes cannot duplicate " + type);
+                        }
+                    }
                     station.setItem(slot, ItemStack.EMPTY);
+                    projected.setItem(0, gear[i].copy());
                 }
                 player.getInventory().setItem(9, gem.copy());
                 ItemStack moved = server.quickMoveStack(player, 9);
@@ -74,7 +86,7 @@ public final class GemRestrictionsGameTests {
     }
 
     @GameTest(template = "gear_empty")
-    public static void attackSpeedGemAllowsOnePerWeaponAndSurvivesReplacement(GameTestHelper h) {
+    public static void gemReplacementAndExtractionPreserveOtherTypesAndRejectedItems(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.GEM_SETTING.get().defaultBlockState());
         var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
@@ -82,59 +94,66 @@ public final class GemRestrictionsGameTests {
         var server = new GearStationMenu(1, player.getInventory(), station, station.data, true);
         var projected = new SimpleContainer(9);
         var client = new GearStationMenu(2, player.getInventory(), projected, new SimpleContainerData(5), true);
-        ItemStack sword = new ItemStack(Items.IRON_SWORD);
-        ItemStack lowSpeed = ExtremeGear.gem(GemType.ATTACK_SPEED, 1);
-        ItemStack highSpeed = ExtremeGear.gem(GemType.ATTACK_SPEED, 6);
-        ItemStack damage = ExtremeGear.gem(GemType.DAMAGE, 2);
+        ItemStack chest = new ItemStack(Items.IRON_CHESTPLATE);
+        ItemStack low = ExtremeGear.gem(GemType.TOUGHNESS, 1);
+        ItemStack high = ExtremeGear.gem(GemType.TOUGHNESS, 6);
+        ItemStack protection = ExtremeGear.gem(GemType.PROTECTION, 2);
         ItemStack club = new ItemStack(ExtremeContent.ITEM_ENTRIES.get("club_iron").get());
-        h.assertTrue(ExtremeGear.canSocketGem(club, lowSpeed, 0), "The addon club can use an attack speed gem");
+        h.assertFalse(ExtremeGear.canSocketGem(club, low, 0), "Clubs cannot use toughness gems");
 
-        station.setItem(0, sword);
-        station.setItem(8, lowSpeed);
-        station.setItem(1, damage);
-        projected.setItem(0, sword.copy());
-        h.assertTrue(station.getItem(8).is(lowSpeed.getItem()) && station.getItem(1).is(damage.getItem()),
-                "The attack speed gem and other gem types share a weapon");
-        GemSockets initial = ExtremeGear.sockets(sword);
+        station.setItem(0, chest);
+        station.setItem(8, low);
+        station.setItem(1, protection);
+        projected.setItem(0, chest.copy());
+        h.assertTrue(station.getItem(8).is(low.getItem()) && station.getItem(1).is(protection.getItem()),
+                "The toughness gem and other gem types share an armor piece");
+        GemSockets initial = ExtremeGear.sockets(chest);
         for (int rank = 1; rank <= 6; rank++) {
-            ItemStack candidate = ExtremeGear.gem(GemType.ATTACK_SPEED, rank);
+            ItemStack candidate = ExtremeGear.gem(GemType.TOUGHNESS, rank);
             for (int slot = 1; slot <= 8; slot++) {
                 boolean replacement = slot == 8;
                 h.assertTrue(station.canPlaceItem(slot, candidate) == replacement
                                 && server.getSlot(slot).mayPlace(candidate) == replacement
                                 && client.getSlot(slot).mayPlace(candidate) == replacement,
-                        "Both menus and the station allow rank " + rank + " only in the existing attack speed socket");
+                        "Both menus and the station allow rank " + rank + " only in the existing toughness socket");
                 if (!replacement) station.setItem(slot, candidate);
             }
         }
-        h.assertValueEqual(ExtremeGear.sockets(sword), initial, "Direct insertions cannot overwrite or fill another socket");
+        h.assertValueEqual(ExtremeGear.sockets(chest), initial, "Direct insertions cannot overwrite or fill another socket");
 
-        player.getInventory().setItem(9, highSpeed.copy());
+        player.getInventory().setItem(9, high.copy());
         h.assertTrue(server.quickMoveStack(player, 9).isEmpty()
-                        && ItemStack.matches(player.getInventory().getItem(9), highSpeed),
-                "A rejected shift-click leaves the second attack speed gem in the inventory");
+                        && ItemStack.matches(player.getInventory().getItem(9), high),
+                "A rejected shift-click leaves the second toughness gem in the inventory");
         server.setCarried(player.getInventory().removeItem(9, 1));
         server.clicked(2, 0, ClickType.PICKUP, player);
-        h.assertTrue(ItemStack.matches(server.getCarried(), highSpeed) && station.getItem(2).isEmpty(),
-                "A rejected manual insertion leaves the second attack speed gem on the cursor");
+        h.assertTrue(ItemStack.matches(server.getCarried(), high) && station.getItem(2).isEmpty(),
+                "A rejected manual insertion leaves the second toughness gem on the cursor");
         server.clicked(8, 0, ClickType.PICKUP, player);
-        h.assertTrue(ItemStack.matches(server.getCarried(), lowSpeed) && station.getItem(8).is(highSpeed.getItem()),
-                "Replacing the existing attack speed gem returns the old gem");
+        h.assertTrue(ItemStack.matches(server.getCarried(), low) && station.getItem(8).is(high.getItem()),
+                "Replacing the existing toughness gem returns the old gem");
 
         var registries = h.getLevel().registryAccess();
-        ItemStack restored = ItemStack.parse(registries, sword.save(registries)).orElseThrow();
+        ItemStack restored = ItemStack.parse(registries, chest.save(registries)).orElseThrow();
         station.setItem(0, restored);
-        h.assertValueEqual(ExtremeGear.sockets(restored), ExtremeGear.sockets(sword), "Both gems survive saving and loading");
-        h.assertValueEqual(ExtremeGear.activeRank(restored, GemType.ATTACK_SPEED), 6, "The restored weapon reads the attack speed rank");
-        h.assertTrue(ItemStack.matches(station.removeItem(8, 1), highSpeed) && station.canPlaceItem(2, lowSpeed)
-                        && station.getItem(1).is(damage.getItem()),
-                "Extracting the attack speed gem reopens the other sockets and leaves the damage gem in place");
+        h.assertValueEqual(ExtremeGear.sockets(restored), ExtremeGear.sockets(chest), "Both gems survive saving and loading");
+        h.assertValueEqual(ExtremeGear.activeRank(restored, GemType.TOUGHNESS), 6, "The restored chestplate reads the toughness rank");
+        h.assertTrue(ItemStack.matches(station.removeItem(8, 1), high) && station.canPlaceItem(2, low)
+                        && station.getItem(1).is(protection.getItem()),
+                "Extracting the toughness gem reopens the other sockets and leaves the protection gem in place");
         h.succeed();
     }
 
     @GameTest(template = "gear_empty")
     public static void historicalMisplacedGemsStaySavedAndCanBeTakenOutButCannotBeReinserted(GameTestHelper h) {
         var station = new GearStationEntity(BlockPos.ZERO, ExtremeGear.GEM_SETTING.get().defaultBlockState()).openInventory();
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.set(ExtremeGear.SOCKETS.get(), GemSockets.EMPTY.with(0, 66));
+        station.setItem(0, sword);
+        ItemStack converted = station.removeItem(1, 1);
+        h.assertTrue(converted.is(ExtremeGear.gem(GemType.TOUGHNESS, 6).getItem()) && !station.canPlaceItem(1, converted)
+                        && ExtremeGear.acceptsGem(new ItemStack(Items.IRON_HELMET), converted),
+                "Old attack speed sockets yield a same-rank toughness gem that can move to armor");
         ItemStack boots = new ItemStack(Items.IRON_BOOTS);
         boots.set(ExtremeGear.SOCKETS.get(), GemSockets.EMPTY.with(0, GemType.FIREPROOF.ordinal() * 6 + 6));
         boots = ItemStack.parse(h.getLevel().registryAccess(), boots.save(h.getLevel().registryAccess())).orElseThrow();

@@ -94,6 +94,8 @@ def generate() -> dict:
               "ITE EarlyRiser durability 512F; ItemIngot component = material durability * 100F")
     component("minecraft:netherite_ingot", 3200,
               "Modern netherite adaptation: WorkbenchRules.materialCapacity(netherite) 32F * metal ingot component factor 100F")
+    component("modern_ite:vibranium_furnace", 800,
+              "Vibranium furnace block hardness 8F * 100F, as for the forging table upgrades")
     component("modern_ite:diamond_chunk", 400,
               "ITE MITEITEItemRegistryInit DIAMOND_CHUNK: diamond component 1600F / 4F")
     component("modern_ite:fancy_red", 1600,
@@ -123,7 +125,7 @@ def generate() -> dict:
         for ingredient in ingredients:
             name = ingredient.get("item", "")
             if name.startswith("modern_ite:gem_attack_speed_"):
-                component(name, 25, "Modern attack speed gems use the existing enhancement gem component difficulty of 25F")
+                component(name, 25, "Modern toughness gems use the existing enhancement gem component difficulty of 25F")
             elif name.startswith("modern_ite:gem_"):
                 component(name, 25,
                           "Extreme ItemEnhanceGem / ItemGemShard constructors explicitly set component to 25F")
@@ -158,7 +160,7 @@ def generate() -> dict:
         elif name.endswith("_forging_table"):
             required_bench = "iron"
             evidence += "; old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
-        elif name in ("vibranium_chest", "vibranium_furnace"):
+        elif name in ("vibranium_chest", "vibranium_furnace", "vibranium_blast_furnace"):
             required_bench = "vibranium"
         elif name.startswith("dynamic_core_"):
             if name == "dynamic_core_mithril":
@@ -190,7 +192,7 @@ def generate() -> dict:
         recipes["modern_ite:" + name] = {"difficulty": difficulty, "required_bench": required_bench,
             "source_order": source_order, "evidence": evidence}
 
-    assert len(recipes) == 173, f"Review added/removed static recipes: {len(recipes)}"
+    assert len(recipes) == 174, f"Review added/removed static recipes: {len(recipes)}"
     assert recipes["modern_ite:stack_torch_string_coal"]["difficulty"] == 195.0
     assert recipes["modern_ite:unpack_torches_1"]["difficulty"] == f32(1e-9)
 
@@ -211,7 +213,7 @@ def generate() -> dict:
             "Difficulty is per whole recipe batch, never multiplied by output count; existing base level, quality, bench, curse and beacon speed modifiers remain authoritative.",
             "The source minimum manufacturing period is 25 ticks, including the 1E-9 torch-bundle unpacking difficulty.",
             "Gem upgrades preserve the old counted-stack expansion into three components; mithril lanterns use crafted light cores, adamantium lanterns use the source dynamic-core recipe, and vibranium lanterns adapt the source upgrade layout. The metal upgrading furnace uses explicitly identified modern ingredients.",
-            "Coverage: 173 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
+            "Coverage: 174 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
             "Maintenance, smithing, smelting and metal conversion recipes use their respective existing controllers and are outside this static crafting table."
         ],
         "components": {name: {"difficulty": value, "evidence": evidence} for name, (value, evidence) in sorted(components.items())},

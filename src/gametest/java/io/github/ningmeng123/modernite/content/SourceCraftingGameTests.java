@@ -386,6 +386,7 @@ public final class SourceCraftingGameTests {
                 Map.entry("dynamic_core_adamantium", 153721F),
                 Map.entry("dynamic_core_vibranium", 153721F),
                 Map.entry("vibranium_furnace", 164480F),
+                Map.entry("vibranium_blast_furnace", 13600F),
                 Map.entry("maple_slab", 240F), Map.entry("maple_stairs", 480F),
                 Map.entry("iron_enhance_stone", 2400F), Map.entry("mithril_enhance_stone", 8800F),
                 Map.entry("adamantium_enhance_stone", 40000F), Map.entry("universal_enhance_stone", 580F));

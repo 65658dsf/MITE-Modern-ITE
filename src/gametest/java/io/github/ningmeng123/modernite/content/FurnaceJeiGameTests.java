@@ -28,19 +28,24 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class FurnaceJeiGameTests {
     private static final String VIBRANIUM = "modern_ite:vibranium_furnace";
+    private static final String BLAST = "modern_ite:vibranium_blast_furnace";
     private static final Set<String> ALL_DEVICES = Set.of("mite:clay_oven", "mite:large_clay_oven",
             "mite:sandstone_furnace", "minecraft:furnace", "mite:obsidian_furnace", "mite:netherrack_furnace",
-            "minecraft:smoker", "minecraft:blast_furnace", VIBRANIUM);
+            "minecraft:smoker", "minecraft:blast_furnace", VIBRANIUM, BLAST);
     private FurnaceJeiGameTests() {}
 
     @GameTest(template = "gear_empty")
     public static void vibraniumExtendsTheImmutableBaseDeviceIndexExactlyOnce(GameTestHelper h) {
         var profiles = R196FurnaceRules.profiles();
-        h.assertTrue(profiles.keySet().equals(ALL_DEVICES), "The thermal index retains all eight base devices and adds exactly one vibranium furnace");
+        h.assertTrue(profiles.keySet().equals(ALL_DEVICES), "The thermal index retains all base devices and adds both vibranium furnaces");
         var expected = new R196FurnaceRules.Profile(5, true, 200);
         h.assertTrue(expected.equals(profiles.get(VIBRANIUM)), "The viewer profile has heat five, accepts large items and takes 200 ticks");
         h.assertTrue(expected.equals(FurnaceThermalController.profile(ExtremeContent.VIBRANIUM_FURNACE.get().defaultBlockState())),
                 "The viewer profile agrees with the real block's active thermal policy");
+        var blast = new R196FurnaceRules.Profile(5, true, 154);
+        h.assertTrue(blast.equals(profiles.get(BLAST))
+                        && blast.equals(FurnaceThermalController.profile(ExtremeContent.VIBRANIUM_BLAST_FURNACE.get().defaultBlockState())),
+                "The blast furnace retains the same inputs and uses a 154-tick cycle in the viewer and the world");
         boolean immutable = false;
         try { profiles.put("modern_ite:invalid_test_device", expected); }
         catch (UnsupportedOperationException correct) { immutable = true; }
@@ -54,11 +59,10 @@ public final class FurnaceJeiGameTests {
         var pages = FurnaceJeiRecipes.build(h.getLevel());
         h.assertTrue(pages.stream().map(FurnaceJeiRecipe::furnaceId).collect(Collectors.toSet()).equals(ALL_DEVICES),
                 "The unmodified base recipe builder supplies the new device without losing any original furnace category");
-        var profile = FurnaceThermalController.profile(ExtremeContent.VIBRANIUM_FURNACE.get().defaultBlockState());
-        var vibranium = pages.stream().filter(page -> page.furnaceId().equals(VIBRANIUM)).toList();
-        h.assertTrue(!vibranium.isEmpty(), "The new device has actual recipe pages rather than only a catalyst");
+        var vibranium = pages.stream().filter(page -> page.furnaceId().equals(VIBRANIUM) || page.furnaceId().equals(BLAST)).toList();
         for (var page : vibranium) {
-            h.assertTrue(page.cycleTicks() == 200 && page.sourceRecipe() != null && !page.inputs().isEmpty()
+            var profile = page.furnaceId().equals(BLAST) ? VibraniumFurnaceBlock.BLAST : VibraniumFurnaceBlock.STANDARD;
+            h.assertTrue(page.cycleTicks() == profile.cycleTicks() && page.sourceRecipe() != null && !page.inputs().isEmpty()
                     && !page.fuels().isEmpty() && !page.output().isEmpty(), "Every page has a real source, input, fuel, result and native cycle");
             for (ItemStack input : page.inputs()) {
                 h.assertTrue(FurnaceThermalController.canInput(h.getLevel(), RecipeType.SMELTING, profile, input),
@@ -95,7 +99,10 @@ public final class FurnaceJeiGameTests {
                 && page.inputs().stream().allMatch(input -> input.getCount() == 1)
                 && page.output().getCount() == 1 && page.fuels().stream().allMatch(fuel -> fuel.is(ExtremeContent.BLAZE_COAL.get()))),
                 "The heat-five block conversion uses blaze coal and previews one guaranteed shard, without making the random bonus certain");
-        h.assertTrue(all.stream().filter(page -> !page.furnaceId().equals(VIBRANIUM))
+        var blast = matching(all.stream().filter(page -> page.furnaceId().equals(BLAST)).toList(), vibraniumBlock, shard);
+        h.assertTrue(!blast.isEmpty() && blast.stream().allMatch(page -> page.heat() == 5 && page.cycleTicks() == 154),
+                "The faster version also shows the heat-five recipe with its own cycle length");
+        h.assertTrue(all.stream().filter(page -> !page.furnaceId().equals(VIBRANIUM) && !page.furnaceId().equals(BLAST))
                 .noneMatch(page -> page.inputs().stream().anyMatch(input -> input.is(vibraniumBlock))),
                 "No lower-capacity furnace is advertised for the heat-five input");
         var blaze = FurnaceThermalController.fuel(new ItemStack(ExtremeContent.BLAZE_COAL.get()));

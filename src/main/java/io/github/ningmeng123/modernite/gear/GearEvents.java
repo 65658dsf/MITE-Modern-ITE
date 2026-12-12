@@ -53,20 +53,19 @@ public final class GearEvents {
         }
         if (EquipmentDurability.toolProfile(stack) != null && attack > 0) event.addModifier(Attributes.ATTACK_DAMAGE,
                 new AttributeModifier(ExtremeGear.id("socket_damage"), attack, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
-        int attackSpeedRank = ExtremeGear.activeRank(stack, GemType.ATTACK_SPEED);
-        if (attackSpeedRank > 0) {
-            event.addModifier(Attributes.ATTACK_SPEED, new AttributeModifier(ExtremeGear.id("socket_attack_speed"),
-                    attackSpeedRank * GemType.ATTACK_SPEED.rate, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
-                    EquipmentSlotGroup.MAINHAND);
-        }
         if (stack.getItem() instanceof ArmorItem armor) {
+            EquipmentSlot slot = armor.getEquipmentSlot();
             double base = 0;
             for (var entry : List.copyOf(event.getModifiers())) if (entry.attribute().equals(Attributes.ARMOR)
                     && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) base += entry.modifier().amount();
-            double protection = ExtremeGear.activeRank(stack, GemType.PROTECTION) * .25
+            double protection = ExtremeGear.activeRank(stack, GemType.PROTECTION) * GemType.PROTECTION.rate
                     + (factor * base * .68 + ExtremeGear.grade(stack) / 3D) * .75;
-            if (protection > 0) event.addModifier(Attributes.ARMOR, new AttributeModifier(ExtremeGear.id("socket_armor_" + armor.getEquipmentSlot().getName()), protection,
-                    AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.bySlot(armor.getEquipmentSlot()));
+            if (protection > 0) event.addModifier(Attributes.ARMOR, new AttributeModifier(ExtremeGear.id("socket_armor_" + slot.getName()), protection,
+                    AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.bySlot(slot));
+            double toughness = ExtremeGear.activeRank(stack, GemType.TOUGHNESS) * GemType.TOUGHNESS.rate;
+            if (toughness > 0) event.addModifier(Attributes.ARMOR_TOUGHNESS, new AttributeModifier(
+                    ExtremeGear.id("socket_toughness_" + slot.getName()), toughness, AttributeModifier.Operation.ADD_VALUE),
+                    EquipmentSlotGroup.bySlot(slot));
         }
     }
     @SubscribeEvent(priority = EventPriority.HIGH)

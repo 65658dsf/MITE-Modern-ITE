@@ -241,7 +241,9 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     @Override public boolean scalesMonsterDamage(Mob mob) {
         return !(mob instanceof ExtremeMob extreme) || extreme.extremeKind() != ExtremeKind.SKELETON_LIGHTNING;
     }
-    @Override public R196FurnaceRules.Profile furnaceProfile(BlockState state,R196FurnaceRules.Profile original) { return state.is(ExtremeContent.VIBRANIUM_FURNACE.get())?new R196FurnaceRules.Profile(5,true,200):original; }
+    @Override public R196FurnaceRules.Profile furnaceProfile(BlockState state, R196FurnaceRules.Profile original) {
+        return state.getBlock() instanceof VibraniumFurnaceBlock furnace ? furnace.profile : original;
+    }
     @Override public R196FurnaceRules.Fuel fuel(ItemStack stack,R196FurnaceRules.Fuel original) { return stack.is(ExtremeContent.BLAZE_COAL.get())?new R196FurnaceRules.Fuel(6800,5):original; }
     @Override public int requiredHeat(ItemStack stack,int original) {
         String id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();

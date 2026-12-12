@@ -23,6 +23,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -37,6 +38,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -270,6 +272,31 @@ public final class GearInteractionGameTests {
                 "The claimed inventory is absent from both a second menu and the next block save");
         first.removed(owner);
         h.assertValueEqual(owner.getInventory().countItem(Items.IRON_SWORD), 1, "A migrated item returns to its viewer once");
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void emptyHandsCanMineAndRecoverEveryGearStation(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = player(h, "GearMining");
+        player.setOnGround(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        var pos = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(pos, Blocks.CRAFTING_TABLE.defaultBlockState());
+        float reference = level.getBlockState(pos).getDestroyProgress(player, level, pos);
+        h.assertTrue(reference > 0F, "An empty hand can mine a crafting table");
+        for (int tier = -1; tier < ExtremeGear.FORGES.size(); tier++) {
+            var block = tier < 0 ? ExtremeGear.GEM_SETTING.get() : ExtremeGear.FORGES.get(tier).get();
+            level.setBlockAndUpdate(pos, block.defaultBlockState());
+            var state = level.getBlockState(pos);
+            h.assertValueEqual(state.getDestroyProgress(player, level, pos), reference,
+                    "Bare hands mine " + block + " at the same rate as a crafting table");
+            h.assertTrue(player.gameMode.destroyBlock(pos) && level.getBlockState(pos).isAir(),
+                    "Survival mining removes " + block);
+            int drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1)).stream()
+                    .filter(entity -> entity.getItem().is(block.asItem())).mapToInt(entity -> entity.getItem().getCount()).sum();
+            h.assertValueEqual(drops, 1, "Mining returns one " + block);
+        }
         h.succeed();
     }
 

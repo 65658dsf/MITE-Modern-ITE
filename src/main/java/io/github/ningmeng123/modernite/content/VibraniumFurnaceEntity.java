@@ -8,7 +8,11 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 /** Persistent source heat-five furnace. @author NingMeng123 */
 public final class VibraniumFurnaceEntity extends AbstractFurnaceBlockEntity {
-    public VibraniumFurnaceEntity(BlockPos pos,BlockState state) { super(ExtremeContent.FURNACE_ENTITY.get(),pos,state,RecipeType.SMELTING); }
-    @Override protected Component getDefaultName() { return Component.translatable("block.modern_ite.vibranium_furnace"); }
+    public VibraniumFurnaceEntity(BlockPos pos, BlockState state) {
+        super(ExtremeContent.FURNACE_ENTITY.get(), pos, state, RecipeType.SMELTING);
+        // The native menu can open before the first thermal tick.
+        dataAccess.set(DATA_COOKING_TOTAL_TIME, ((VibraniumFurnaceBlock) state.getBlock()).profile.cycleTicks());
+    }
+    @Override protected Component getDefaultName() { return getBlockState().getBlock().getName(); }
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory) { return new FurnaceMenu(id,inventory,this,dataAccess); }
 }

@@ -190,11 +190,24 @@ for id,cn in [('log','原木'),('planks','木板'),('leaves','树叶'),('sapling
 silk={'condition':'minecraft:match_tool','predicate':{'predicates':{'minecraft:enchantments':[{'enchantments':'minecraft:silk_touch','levels':{'min':1}}]}}}
 save('data/modern_ite/loot_table/blocks/maple_leaves.json',{'type':'minecraft:block','pools':[{'rolls':1,'entries':[{'type':'minecraft:alternatives','children':[{'type':'minecraft:item','name':'modern_ite:maple_leaves','conditions':[{'condition':'minecraft:any_of','terms':[silk,{'condition':'minecraft:match_tool','predicate':{'items':'minecraft:shears'}}]}]},{'type':'minecraft:item','name':'modern_ite:maple_sapling','conditions':[{'condition':'minecraft:survives_explosion'},{'condition':'minecraft:table_bonus','enchantment':'minecraft:fortune','chances':[.05,.0625,.083333336,.1]}]}]}]}]})
 for side in ['side','top','front_on','front_off']:tex(ITE,f'assets/miteite/textures/blocks/furnace/vibranium/{side}.png','block/vibranium_furnace_'+side)
-for lit in [False,True]:block_model('vibranium_furnace'+('_on' if lit else ''),'minecraft:block/orientable',{'top':'modern_ite:block/vibranium_furnace_top','front':'modern_ite:block/vibranium_furnace_front_'+('on' if lit else 'off'),'side':'modern_ite:block/vibranium_furnace_side'})
-state('vibranium_furnace',{'variants':{f'facing={f},lit={str(lit).lower()}':{'model':'modern_ite:block/vibranium_furnace'+('_on' if lit else ''),'y':y} for f,y in [('north',0),('east',90),('south',180),('west',270)] for lit in [False,True]}});block_item('vibranium_furnace');loot('vibranium_furnace');named('vibranium_furnace','振金熔炉','Vibranium Furnace',True)
+for furnace, cn, en_name, front in [
+        ('vibranium_furnace', '振金熔炉', 'Vibranium Furnace', 'modern_ite:block/vibranium_furnace_front_off'),
+        ('vibranium_blast_furnace', '振金高炉', 'Vibranium Blast Furnace', 'minecraft:block/blast_furnace_front')]:
+    for lit in [False, True]:
+        block_model(furnace + ('_on' if lit else ''), 'minecraft:block/orientable', {
+            'top': 'modern_ite:block/vibranium_furnace_top',
+            'front': front.removesuffix('_off') + '_on' if lit else front,
+            'side': 'modern_ite:block/vibranium_furnace_side'})
+    state(furnace, {'variants': {
+        f'facing={f},lit={str(lit).lower()}': {'model': 'modern_ite:block/' + furnace + ('_on' if lit else ''), 'y': y}
+        for f, y in [('north', 0), ('east', 90), ('south', 180), ('west', 270)] for lit in [False, True]}})
+    block_item(furnace)
+    loot(furnace)
+    named(furnace, cn, en_name, True)
 state('vibranium_chest',{'variants':{'':{'model':'minecraft:block/chest'}}});save('assets/modern_ite/models/item/vibranium_chest.json',{'parent':'minecraft:builtin/entity','textures':{'particle':'mite:block/vibranium_block'}});loot('vibranium_chest');named('vibranium_chest','振金私人箱','Vibranium Private Chest',True)
 shaped('resurrection_array',['ABA','BCB','ABA'],{'A':'mite:mithril_ingot','B':'minecraft:diamond','C':'minecraft:ender_pearl'})
 shaped('vibranium_furnace',['VOA','DND','AOV'],{'V':'mite:vibranium_ingot','O':'minecraft:netherite_ingot','A':'mite:adamantium_ingot','D':'minecraft:diamond','N':'mite:netherrack_furnace'})
+shaped('vibranium_blast_furnace', [' N ', 'NFN', ' N '], {'N': 'minecraft:netherite_ingot', 'F': 'modern_ite:vibranium_furnace'})
 shaped('vibranium_chest',['VVV','V V','VVV'],{'V':'mite:vibranium_ingot'})
 shaped('light_core',['ABA','BCB','ABA'],{'A':'minecraft:glowstone','B':'minecraft:golden_carrot','C':'minecraft:ghast_tear'})
 shaped('dynamic_core_mithril',['ADA','BCB','ADA'],{'A':'mite:mithril_ingot','B':'minecraft:blaze_rod','C':'minecraft:nether_star','D':'modern_ite:light_core'})
@@ -246,7 +259,7 @@ smelt('fancy_red','modern_ite:fancy_red_ore','modern_ite:fancy_red',1)
 smelt('nether_adamantium_ingot','modern_ite:nether_adamantium_ore','mite:adamantium_ingot',1)
 smelt('maple_charcoal','modern_ite:maple_log','minecraft:charcoal',.15)
 tag('minecraft','item','logs',['modern_ite:maple_log']);tag('minecraft','item','logs_that_burn',['modern_ite:maple_log']);tag('minecraft','item','planks',['modern_ite:maple_planks']);tag('minecraft','block','logs',['modern_ite:maple_log']);tag('minecraft','block','logs_that_burn',['modern_ite:maple_log']);tag('minecraft','block','leaves',['modern_ite:maple_leaves']);tag('minecraft','block','saplings',['modern_ite:maple_sapling']);tag('minecraft','item','saplings',['modern_ite:maple_sapling'])
-stone=['resurrection_array','fancy_red_ore','nether_adamantium_ore','vibranium_furnace','metal_upgrading_furnace']
+stone=['resurrection_array','fancy_red_ore','nether_adamantium_ore','vibranium_furnace','vibranium_blast_furnace','metal_upgrading_furnace']
 tag('minecraft','block','mineable/pickaxe',['modern_ite:'+s for s in stone]);tag('minecraft','block','mineable/axe',['modern_ite:maple_'+s for s in ['log','planks','slab','stairs']]+['modern_ite:vibranium_chest']);tag('minecraft','block','needs_diamond_tool',['modern_ite:fancy_red_ore','modern_ite:nether_adamantium_ore']);tag('modern_ite','worldgen/structure','fortresses',['minecraft:fortress'])
 tag('minecraft','block','beacon_base_blocks',['mite:vibranium_block']);tag('minecraft','item','beacon_payment_items',['mite:vibranium_ingot'])
 tag('modern_ite','worldgen/structure','bastion_remnants',['minecraft:bastion_remnant'])

@@ -55,13 +55,14 @@ public final class GearGameTests {
         ItemStack gear = new ItemStack(Items.IRON_CHESTPLATE);
         station.setItem(0, gear); station.setItem(1, ExtremeGear.gem(GemType.HEALTH, 6));
         station.setItem(2, ExtremeGear.gem(GemType.HEALTH, 1));
-        h.assertTrue(ExtremeGear.rank(gear, GemType.HEALTH) == 6, "Repeated types only use the best gem");
+        h.assertTrue(station.getItem(2).isEmpty() && ExtremeGear.rank(gear, GemType.HEALTH) == 6,
+                "The same gem type cannot occupy another socket");
         ItemStack taken = station.removeItem(0, 1);
         h.assertTrue(station.getItem(1).isEmpty() && station.removeItem(1, 1).isEmpty(), "Projected gems disappear with the actual equipment");
         h.assertTrue(ExtremeGear.rank(taken, GemType.HEALTH) == 6, "Taking the item retains its gems");
         station.setItem(0, taken);
         ItemStack removedGem = station.removeItem(1, 1);
-        h.assertTrue(removedGem.is(ExtremeGear.gem(GemType.HEALTH, 6).getItem()) && ExtremeGear.rank(taken, GemType.HEALTH) == 1,
+        h.assertTrue(removedGem.is(ExtremeGear.gem(GemType.HEALTH, 6).getItem()) && ExtremeGear.rank(taken, GemType.HEALTH) == 0,
                 "Removing a gem consumes the matching component entry immediately");
         h.succeed();
     }

@@ -70,6 +70,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.api.distmarker.Dist;
@@ -538,10 +539,34 @@ public final class ForgeJeiClientAudit {
                 var visible=visibleFurnaceRows();check(visible.size()==1&&visible.getFirst().heat()==5&&visible.getFirst().fuels().stream().anyMatch(fuel->fuel.is(ExtremeContent.BLAZE_COAL.get())),"The actual heat-five furnace page renders the source blaze-coal alternative");
                 assertSidebar(mc,Set.of(VibraniumFurnaceJei.FURNACE_ID));screenshot(mc,"vibranium-furnace-heat-5.png");
                 furnaceFacts.addProperty("native_heat_five_page_rendered",true);furnaceFacts.addProperty("heat_five_screenshot",screenshots().resolve("vibranium-furnace-heat-5.png").toString());furnaceFacts.addProperty("status","passed");
-                mc.options.guiScale().set(2);mc.resizeDisplay();
-                runtime.getRecipesGui().showRecipes(smithingCategory,List.of(clubSmithingTarget),List.of());arm(mc,11);return;
+                for (var state : ExtremeContent.VIBRANIUM_BLAST_FURNACE.get().getStateDefinition().getPossibleStates()) {
+                    check(mc.getBlockRenderer().getBlockModel(state) != mc.getModelManager().getMissingModel(),
+                            "Every orientation and lit state of the vibranium blast furnace has a baked model");
+                }
+                var menu = new FurnaceMenu(83, mc.player.getInventory());
+                menu.setData(5, 5);
+                menu.setData(AbstractFurnaceBlockEntity.DATA_COOKING_TOTAL_TIME, 154);
+                var blast = new FurnaceScreen(menu, mc.player.getInventory(), Component.literal("Custom name"));
+                mc.setScreen(blast);
+                runtime.getScreenHelper().getGuiClickableArea(blast, 90, 40).findFirst().orElseThrow()
+                        .onClick(runtime.getJeiHelpers().getFocusFactory(), runtime.getRecipesGui());
+                arm(mc, 11);
+                return;
             }
             if(phase==11) {
+                var category = runtime.getRecipeManager().getRecipeCategory(VibraniumFurnaceJei.BLAST_TYPE);
+                check(category != null && logic().getClass().getMethod("getSelectedRecipeCategory").invoke(logic()) == category,
+                        "A renamed blast furnace opens the faster category through its native arrow");
+                var visible = visibleUpgradeLayouts(category, FurnaceJeiRecipe.class);
+                check(!visible.isEmpty() && visible.stream().allMatch(layout ->
+                        ((FurnaceJeiRecipe)layout.getRecipe()).cycleTicks() == 154), "All visible batches take 154 ticks");
+                assertSidebar(mc, Set.of("modern_ite:vibranium_blast_furnace"));
+                screenshot(mc, "vibranium-blast-furnace.png");
+                furnaceFacts.addProperty("blast_furnace_arrow_and_model_verified", true);
+                mc.options.guiScale().set(2);mc.resizeDisplay();
+                runtime.getRecipesGui().showRecipes(smithingCategory,List.of(clubSmithingTarget),List.of());arm(mc,12);return;
+            }
+            if(phase==12) {
                 Object logic=logic();check(logic.getClass().getMethod("getSelectedRecipeCategory").invoke(logic)==smithingCategory,
                         "The screenshot scene selects the full-cost timed material-upgrade category");
                 var layouts=visibleUpgradeLayouts(smithingCategory,SmithingJeiRecipe.class);
@@ -558,9 +583,9 @@ public final class ForgeJeiClientAudit {
                 clubSmithingFacts.addProperty("gui_scale",mc.options.guiScale().get());
                 clubSmithingFacts.addProperty("screenshot",screenshots().resolve("club-smithing-upgrade.png").toString());
                 clubSmithingFacts.addProperty("status","passed");
-                runtime.getRecipesGui().showRecipes(smithingCategory,List.of(copperClubTarget),List.of());arm(mc,12);return;
+                runtime.getRecipesGui().showRecipes(smithingCategory,List.of(copperClubTarget),List.of());arm(mc,13);return;
             }
-            if(phase==12) {
+            if(phase==13) {
                 Object logic=logic();check(logic.getClass().getMethod("getSelectedRecipeCategory").invoke(logic)==smithingCategory,
                         "The copper-club screenshot selects the timed material-upgrade smithing category");
                 var layouts=visibleUpgradeLayouts(smithingCategory,SmithingJeiRecipe.class);

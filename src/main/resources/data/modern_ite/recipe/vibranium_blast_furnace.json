@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    "NFN",
+    " N "
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "F": {
+      "item": "modern_ite:vibranium_furnace"
+    }
+  },
+  "result": {
+    "id": "modern_ite:vibranium_blast_furnace",
+    "count": 1
+  }
+}

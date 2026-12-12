@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.content;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.furnace.FurnaceThermalMenuAccess;
+import io.github.ningmeng123.modernite.mixin.FurnaceMenuDataAccess;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,13 +41,20 @@ public final class VibraniumFurnaceGameTests {
 
     @GameTest(templateNamespace = "modern_ite", template = "gear_empty")
     public static void rightClickOpensTheRealMenuAndItsRegisteredTickerSmeltsAtHeatFive(GameTestHelper h) {
+        checkFurnace(h, ExtremeContent.VIBRANIUM_FURNACE.get(), 200);
+        checkFurnace(h, ExtremeContent.VIBRANIUM_BLAST_FURNACE.get(), 154);
+        h.succeed();
+    }
+
+    private static void checkFurnace(GameTestHelper h, VibraniumFurnaceBlock block, int cycleTicks) {
         try (Session session = new Session(h)) {
             var level = h.getLevel();
             BlockPos pos = h.absolutePos(new BlockPos(3, 2, 3));
-            BlockState state = ExtremeContent.VIBRANIUM_FURNACE.get().defaultBlockState();
+            BlockState state = block.defaultBlockState();
             level.setBlockAndUpdate(pos.relative(state.getValue(AbstractFurnaceBlock.FACING)), Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(pos, state);
             var furnace = (VibraniumFurnaceEntity)level.getBlockEntity(pos);
+            h.assertValueEqual(furnace.getDisplayName(), block.getName(), "The menu identifies the placed furnace");
             int before = uses(session.player);
 
             h.assertTrue(use(state, h, pos, session.player).consumesAction(), "A real right click consumes the furnace interaction");
@@ -75,6 +84,9 @@ public final class VibraniumFurnaceGameTests {
                 @Override public void sendDataChange(AbstractContainerMenu source, int index, int value) { clientCopy.setData(index, value); }
             });
             var clientHeat = (FurnaceThermalMenuAccess)clientCopy;
+            h.assertValueEqual(((FurnaceMenuDataAccess) clientCopy).modernite$furnaceData()
+                            .get(AbstractFurnaceBlockEntity.DATA_COOKING_TOTAL_TIME), cycleTicks,
+                    "The native menu sends this furnace's cycle time to the client for the recipe arrow");
             h.assertValueEqual(clientHeat.mite$getMaxHeat(), 5, "The native client menu receives the vibranium capacity of five");
             h.assertValueEqual(clientHeat.mite$getRequiredHeat(), 5, "The native client menu receives the actual input requirement of five");
             h.assertValueEqual(clientHeat.mite$getHeat(), 0, "A newly opened unlit furnace synchronizes zero current heat");
@@ -87,9 +99,9 @@ public final class VibraniumFurnaceGameTests {
             menu.broadcastChanges();
             h.assertValueEqual(clientHeat.mite$getHeat(), 5, "The actual registered ticker ignites the furnace and synchronizes heat five");
             h.assertTrue(level.getBlockState(pos).getValue(AbstractFurnaceBlock.LIT), "Ignition updates the placed block's lit state");
-            for (int tick = 1; tick < 199; tick++) ticker.tick(level, pos, level.getBlockState(pos), furnace);
+            for (int tick = 1; tick < cycleTicks - 1; tick++) ticker.tick(level, pos, level.getBlockState(pos), furnace);
             h.assertTrue(furnace.getItem(2).isEmpty() && furnace.getItem(0).getCount() == 1,
-                    "The registered ticker cannot finish before the complete 200-tick cycle");
+                    "The registered ticker cannot finish before tick " + cycleTicks);
             ticker.tick(level, pos, level.getBlockState(pos), furnace);
             var output = furnace.getItem(2);
             h.assertTrue(furnace.getItem(0).isEmpty()
@@ -100,7 +112,6 @@ public final class VibraniumFurnaceGameTests {
                     "The complete cycle consumes exactly one blaze coal from the opened inventory");
             h.assertTrue(menu.getSlot(2).getItem() == output, "The output is available through the same real menu opened by right click");
         }
-        h.succeed();
     }
 
     @GameTest(templateNamespace = "modern_ite", template = "gear_empty")
