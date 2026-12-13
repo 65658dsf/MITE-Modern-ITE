@@ -184,7 +184,6 @@ public final class ExtremeEconomy {
         Holder<Enchantment> enchantment = pool.get(villager.getRandom().nextInt(pool.size()));
         String id = enchantment.unwrapKey().orElseThrow().location().toString();
         int maximum = enchantment.value().getMaxLevel();
-        if (id.equals("modern_ite:extend")) maximum = 1;
         if (id.equals("minecraft:fortune")) maximum = Math.min(maximum, 3);
         int level = 1 + villager.getRandom().nextInt(maximum);
         int price = EconomyRules.bookPrice(level, special && enchantment.value().getMaxLevel() == 1, villager.getRandom().nextInt(10));

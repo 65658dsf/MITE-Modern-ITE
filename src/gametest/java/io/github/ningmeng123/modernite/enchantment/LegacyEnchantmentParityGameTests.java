@@ -6,9 +6,14 @@ import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.enchantment.R196BookAnvil;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentTable;
 import io.github.ningmeng123.mite.enchantment.VanillaTableEnchanting;
+import io.github.ningmeng123.mite.progression.GearProgress;
+import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.github.ningmeng123.modernite.ExtremeRules;
+import io.github.ningmeng123.modernite.economy.ExtremeEconomy;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -16,8 +21,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -151,6 +161,61 @@ public final class LegacyEnchantmentParityGameTests {
             caps.set(List.of("modern_ite:extend=1"));
             helper.assertValueEqual(VanillaTableEnchanting.maximumLevel(new ItemStack(Items.IRON_PICKAXE), extend), 1,
                     "An explicit saved cap still controls the selected Extend rank");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void extendCannotExceedTwoThroughAnvilsConfigurationOrSavedAffixes(GameTestHelper helper) {
+        try (var caps = new Caps()) {
+            caps.set(List.of("modern_ite:extend=7"));
+            var extend = enchantment(helper, "modern_ite:extend");
+            helper.assertValueEqual(extend.value().getMaxLevel(), 2, "An override cannot raise Extend above II");
+            var pick = item("mite:vibranium_pickaxe");
+            helper.assertValueEqual(VanillaTableEnchanting.maximumLevel(pick, extend), 2, "Vibranium also caps at II");
+            pick.enchant(extend, 1);
+            var upgraded = R196BookAnvil.plan(pick, book(extend, 1)).output();
+            helper.assertValueEqual(level(upgraded, extend), 2, "Two rank I sources can make II");
+            helper.assertTrue(R196BookAnvil.plan(upgraded, book(extend, 2)).output().isEmpty(), "Two II sources cannot make III");
+            helper.assertValueEqual(level(book(extend, 7), extend), 2, "New books respect the ceiling");
+
+            var access = helper.getLevel().registryAccess();
+            var saved = (CompoundTag)upgraded.save(access);
+            saved.getCompound("components").getCompound("minecraft:enchantments").getCompound("levels")
+                    .putInt("modern_ite:extend", 7);
+            var restored = ItemStack.parse(access, saved).orElseThrow();
+            helper.assertValueEqual(level(restored, extend), 2, "Over-level saves display Extend II");
+            restored.set(GearProgression.PROGRESS.get(), new GearProgress(UUID.randomUUID(), 4, 0,
+                    Map.of(ExtremeEnchantments.key("extend"), 2), 1));
+            helper.assertValueEqual(ExtremeEnchantments.level(restored, "extend"), 2, "Legacy affixes cannot add a third rank");
+            double[] bonus = new double[2];
+            restored.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+                if (attribute.equals(Attributes.BLOCK_INTERACTION_RANGE) && modifier.id().equals(ExtremeEnchantments.key("extend_block")))
+                    bonus[0] += modifier.amount();
+                if (attribute.equals(Attributes.ENTITY_INTERACTION_RANGE) && modifier.id().equals(ExtremeEnchantments.key("extend_entity")))
+                    bonus[1] += modifier.amount();
+            });
+            helper.assertValueEqual(bonus[0], .5D, "Block interaction bonus caps at half a block");
+            helper.assertValueEqual(bonus[1], .5D, "Entity interaction bonus caps at half a block");
+            caps.set(List.of("modern_ite:extend=1"));
+            helper.assertValueEqual(ExtremeEnchantments.level(restored, "extend"), 1, "Lower server limits still apply");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void specialBookTradesUseBothExtendRanks(GameTestHelper helper) {
+        try (var caps = new Caps()) {
+            var extend = enchantment(helper, "modern_ite:extend");
+            var villager = new Villager(EntityType.VILLAGER, helper.getLevel());
+            villager.setVillagerData(villager.getVillagerData().setLevel(5));
+            villager.getRandom().setSeed(196L);
+            var ranks = new java.util.HashSet<Integer>();
+            for (int i = 0; i < 256; i++) {
+                int rank = level(ExtremeEconomy.book(villager, true).getResult(), extend);
+                if (rank > 0) ranks.add(rank);
+            }
+            helper.assertValueEqual(ranks, java.util.Set.of(1, 2), "Special book trades offer exactly Extend I and II");
         }
         helper.succeed();
     }

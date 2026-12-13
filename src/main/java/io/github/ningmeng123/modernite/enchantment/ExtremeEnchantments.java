@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.enchantment;
 
 import com.mojang.serialization.Codec;
 import io.github.ningmeng123.mite.api.MiteExtensions;
+import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
@@ -93,7 +94,11 @@ public final class ExtremeEnchantments {
             if(entry.getKey().unwrapKey().map(k->k.location().equals(key)).orElse(false)) normal=Math.max(normal,entry.getIntValue());
         return new EnchantmentSources.Levels(normal,GearProgression.affixLevel(stack,key));
     }
-    public static int level(ItemStack stack,String id) { return levels(stack,id).totalLevel(); }
+    public static int level(ItemStack stack,String id) {
+        int total = levels(stack,id).totalLevel();
+        // Legacy affixes and the ordinary enchantment share a single reach limit.
+        return total > 0 && id.equals("extend") ? ConfiguredEnchantments.effectiveLevel("modern_ite:extend", total) : total;
+    }
     public static boolean supported(Holder<Enchantment> holder,boolean original) {
         return holder.unwrapKey().map(k->definition(k.location().toString())!=null).orElse(false)||original;
     }
