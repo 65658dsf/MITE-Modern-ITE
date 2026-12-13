@@ -14,6 +14,7 @@ import io.github.ningmeng123.modernite.client.entity.BucketHelmetModel;
 import io.github.ningmeng123.modernite.client.entity.SpeciesHeadLayer;
 import io.github.ningmeng123.modernite.client.entity.VariantCreeperModel;
 import io.github.ningmeng123.modernite.client.entity.VariantZombieModel;
+import io.github.ningmeng123.modernite.client.gear.GemAscensionClientAudit;
 import io.github.ningmeng123.modernite.content.ExtremeContent;
 import io.github.ningmeng123.modernite.content.ExtremeEffects;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
@@ -136,6 +137,11 @@ public final class MobRenderRegressionAudit {
                 check(ownedWorld(mc),"The active world does not belong to this render audit");
                 if(firstServerTick<0)firstServerTick=mc.getSingleplayerServer().getTickCount();
                 readyTicks++;int serverTicks=mc.getSingleplayerServer().getTickCount()-firstServerTick;
+                if (Boolean.getBoolean("modern_ite.gemAscensionAudit")) {
+                    if (readyTicks >= 100 && serverTicks >= 100
+                            && GemAscensionClientAudit.tick(mc, report, screenshots())) finish(mc);
+                    return;
+                }
                 if(screen==null){screen=new AuditScreen();mc.setScreen(screen);}
                 if(!startupReady&&readyTicks>=100&&serverTicks>=100){
                     report.addProperty("client_ready_ticks_before_capture",readyTicks);

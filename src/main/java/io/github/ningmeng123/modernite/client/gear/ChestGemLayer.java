@@ -2,6 +2,8 @@ package io.github.ningmeng123.modernite.client.gear;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import io.github.ningmeng123.modernite.gear.EquippedGems;
 import io.github.ningmeng123.modernite.gear.ExtremeGear;
 import io.github.ningmeng123.modernite.gear.GemType;
 import java.lang.reflect.Field;
@@ -23,9 +25,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.AnimalArmorItem;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Equipped gems form translucent, beveled glass hexagrams on the chest. @author NingMeng123 */
 public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
@@ -38,14 +42,12 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
     public static final int GLOW_VERTICES = HALO_VERTICES + FLASH_VERTICES;
     public static final int STAR_VERTICES = BASE_VERTICES + GLOW_VERTICES;
     public static final int STARS_PER_ROW = 5;
-    public static final int MAX_STARS = 25;
+    public static final int MAX_STARS = EquippedGems.FULL_SET;
     public static final float SIDE_FRONT_Z = -.0035F;
     public static final float BEVEL_FRONT_Z = -.0065F;
     public static final float FACE_PEAK_Z = -.008F;
-    public static final List<EquipmentSlot> ARMOR_SLOTS = List.of(
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-    public static final List<EquipmentSlot> SOURCE_SLOTS = List.of(
-            EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND);
+    public static final List<EquipmentSlot> ARMOR_SLOTS = EquippedGems.ARMOR;
+    public static final List<EquipmentSlot> SOURCE_SLOTS = EquippedGems.SOURCES;
     private static final float[][] STAR_POINTS = starPoints();
     private static final float[][] FLARE_POINTS = flarePoints();
     private static final float[][] CORE_POINTS = corePoints();
@@ -66,8 +68,11 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
     private record BabyTransform(float bodyScale, float bodyY) {}
 
     public static List<SocketGem> visibleSockets(ItemStack equipment) {
-        if (equipment.isEmpty() || equipment.getItem() instanceof AnimalArmorItem
-                || !(equipment.getItem() instanceof ArmorItem) && !ExtremeGear.socketable(equipment)) return List.of();
+        if (!EquippedGems.supported(equipment)) return List.of();
+        return occupiedSockets(equipment);
+    }
+
+    private static List<SocketGem> occupiedSockets(ItemStack equipment) {
         var sockets = ExtremeGear.sockets(equipment).values();
         List<SocketGem> visible = new ArrayList<>(8);
         for (int slot = 0; slot < sockets.size(); slot++) {
@@ -80,10 +85,7 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
 
     /** Armor must be worn in its own slot; only the current main-hand weapon or tool contributes. */
     public static List<SocketGem> visibleSockets(ItemStack equipment, EquipmentSlot equippedSlot) {
-        if (equipment.getItem() instanceof ArmorItem armor)
-            return ARMOR_SLOTS.contains(equippedSlot) && armor.getEquipmentSlot() == equippedSlot
-                    ? visibleSockets(equipment) : List.of();
-        return equippedSlot == EquipmentSlot.MAINHAND ? visibleSockets(equipment) : List.of();
+        return EquippedGems.contributes(equipment, equippedSlot) ? occupiedSockets(equipment) : List.of();
     }
 
     /** Read all five equipped sources without merging duplicate gems or discarding inactive old sockets. */
@@ -394,8 +396,11 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
                        float headYaw, float headPitch) {
         M parent = getParentModel();
         if (!parent.body.visible) return;
-        List<SocketGem> allSockets = visibleSockets(entity);
-        if (allSockets.isEmpty()) return;
+        GemWeave weave = entity instanceof Player player ? GemAscensionClient.weave(player, partialTick) : null;
+        if (weave != null && !EquippedGems.full(entity)) weave = null;
+        boolean showStars = weave == null || weave.dissolve(1) < 1;
+        List<SocketGem> allSockets = showStars ? visibleSockets(entity) : List.of();
+        if (showStars && allSockets.isEmpty()) return;
         float ticks = entity.tickCount + partialTick;
         long seed = entity.getUUID().getMostSignificantBits() ^ entity.getUUID().getLeastSignificantBits();
         List<SocketGem> sockets = selectSockets(allSockets, seed);
@@ -407,27 +412,54 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
             youngTransform(pose, parent);
             parent.body.translateAndRotate(pose);
             // Switching a non-fixed render type closes its buffer: finish the base stars first.
-            renderPass(pose, buffers.getBuffer(RenderType.entityTranslucent(STAR_TEXTURE, false)),
-                    light, sockets, ticks, front, seed, false);
-            renderPass(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(STAR_TEXTURE, false)),
-                    light, sockets, ticks, front, seed, true);
+            if (showStars) renderPass(pose, buffers.getBuffer(RenderType.entityTranslucent(STAR_TEXTURE, false)),
+                    light, sockets, ticks, front, seed, false, weave);
+            VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(STAR_TEXTURE, false));
+            if (showStars) renderPass(pose, glow, light, sockets, ticks, front, seed, true, weave);
+            if (weave != null && weave.connect(0) > 0) GemRibbons.render(pose.last(), glow, weave, ticks);
         } finally {
             pose.popPose();
         }
     }
 
     private static void renderPass(PoseStack pose, VertexConsumer vertices, int light,
-                                   List<SocketGem> sockets, float ticks, float front, long seed, boolean glowing) {
+                                   List<SocketGem> sockets, float ticks, float front, long seed, boolean glowing,
+                                   GemWeave weave) {
+        Vector3f eye = weave == null ? null : new Matrix4f(pose.last().pose()).invertAffine().getTranslation(new Vector3f());
         for (int index = 0; index < sockets.size(); index++) {
+            int lane = index & 1;
+            float u = (float) (index / 2) / ((MAX_STARS - 1 - lane) / 2);
+            if (weave != null && weave.dissolve(u) >= .999F) continue;
             pose.pushPose();
             try {
-                pose.translate(socketX(index, sockets.size()) / 16F, socketY(index, sockets.size()) / 16F, front);
+                float x = socketX(index, sockets.size()) / 16F, y = socketY(index, sockets.size()) / 16F;
+                float lift = weave == null ? 0 : weave.lift(u);
+                if (lift > 0) {
+                    Vector3f p = new Vector3f(x, y, front);
+                    weave.star(p, lane, u);
+                    pose.translate(p.x, p.y, p.z);
+                    // Keep each free star's beveled face visible even as it travels across the sides.
+                    p.sub(eye);
+                    pose.mulPose(Axis.YP.rotation(lift * (float) Math.atan2(p.x, p.z)));
+                    pose.mulPose(Axis.XP.rotation(lift * (float) Math.atan2(-p.y, Math.hypot(p.x, p.z))));
+                    pose.mulPose(Axis.ZP.rotation(lift * ((index % 6) * .26F + (weave.time - 30) * .074F)));
+                    float scale = (1F + lift * 1.65F) * (1F - weave.dissolve(u));
+                    pose.scale(scale, scale, scale);
+                } else {
+                    pose.translate(x, y, front);
+                }
                 GemType type = sockets.get(index).type();
                 int color = animatedColor(type, ticks, index);
                 float pulse = glowPulse(ticks, index);
                 float flash = flashStrength(ticks, index, seed);
-                if (glowing) glow(pose.last(), vertices, color, pulse, flash);
-                else star(pose.last(), vertices, type, light, pulse, flash, ticks, index);
+                if (lift > 0) flash = Math.max(flash, lift * (.58F + .42F * pulse));
+                if (glowing) {
+                    glow(pose.last(), vertices, color, pulse, flash);
+                    if (lift > 0) flashFan(pose.last(), vertices, STAR_POINTS, highlight(color, .37F),
+                            -.011F, Math.round(190 * lift));
+                } else {
+                    star(pose.last(), vertices, type, lift > 0 ? LightTexture.FULL_BRIGHT : light, pulse, flash, ticks, index);
+                }
             } finally {
                 pose.popPose();
             }

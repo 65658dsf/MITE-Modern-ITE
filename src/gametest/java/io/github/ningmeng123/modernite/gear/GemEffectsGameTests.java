@@ -49,6 +49,39 @@ public final class GemEffectsGameTests {
     private GemEffectsGameTests() {}
 
     @GameTest(templateNamespace = "modern_ite_gem_effects", template = "gear_empty")
+    public static void ascensionCountsEquippedSocketsAcrossTheMedalLimit(GameTestHelper helper) {
+        Player player = player(helper);
+        try {
+            for (int i = 0; i < ARMOR_SLOTS.length; i++) {
+                ItemStack stack = new ItemStack(ARMOR_ITEMS[i]);
+                GemSockets sockets = GemSockets.EMPTY;
+                int slot = 0;
+                for (GemType type : List.of(GemType.HEALTH, GemType.PROTECTION, GemType.RECOVER,
+                        GemType.DURABILITY, GemType.NUTRITION, GemType.TOUGHNESS))
+                    sockets = sockets.with(slot++, type.ordinal() * 6 + 1);
+                stack.set(ExtremeGear.SOCKETS.get(), sockets);
+                player.setItemSlot(ARMOR_SLOTS[i], stack);
+            }
+            var tool = new ItemStack(Items.IRON_PICKAXE);
+            tool.set(ExtremeGear.SOCKETS.get(), GemSockets.EMPTY.with(7, 1));
+            player.setItemSlot(EquipmentSlot.OFFHAND, tool.copy());
+            player.getInventory().setItem(10, tool.copy());
+            player.setItemSlot(EquipmentSlot.MAINHAND, player.getItemBySlot(EquipmentSlot.HEAD).copy());
+            helper.assertFalse(EquippedGems.full(player), "Backpack, offhand and held armor cannot fill the medal");
+            player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+            helper.assertTrue(EquippedGems.full(player), "The last socket on a held tool can be the 25th gem");
+            var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+            chest.set(ExtremeGear.SOCKETS.get(), ExtremeGear.sockets(chest)
+                    .with(6, GemType.FIREPROOF.ordinal() * 6 + 1).with(7, GemType.EXPLOSION_PROOF.ordinal() * 6 + 1));
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            helper.assertTrue(EquippedGems.full(player), "26 gems in armor still qualify");
+            player.setItemSlot(EquipmentSlot.FEET, chest.copy());
+            helper.assertFalse(EquippedGems.full(player), "A chestplate in the wrong slot cannot contribute");
+        } finally { player.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = "modern_ite_gem_effects", template = "gear_empty")
     public static void nutritionUsesEveryArmorPartAndHighestPerItemWithTwentyExtraPoints(GameTestHelper helper) {
         Player player = player(helper);
         try {

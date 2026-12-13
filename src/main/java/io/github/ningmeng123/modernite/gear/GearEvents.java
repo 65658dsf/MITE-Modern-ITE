@@ -5,6 +5,7 @@ import io.github.ningmeng123.mite.progression.GearProgression;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -29,6 +30,7 @@ public final class GearEvents {
     @SubscribeEvent
     public static void tickStation(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
+        if (player instanceof ServerPlayer server) GemAscension.hint(server);
         if (!player.level().isClientSide && player.containerMenu instanceof GearStationMenu menu) menu.tick(player);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)

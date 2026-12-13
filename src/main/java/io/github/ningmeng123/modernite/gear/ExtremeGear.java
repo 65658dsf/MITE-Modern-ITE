@@ -124,6 +124,7 @@ public final class ExtremeGear {
         return all.toArray(Block[]::new);
     }
     public static void register(IEventBus bus) {
+        GemAscension.register(bus);
         ITEMS.register(bus); BLOCKS.register(bus); COMPONENTS.register(bus); ENTITIES.register(bus);
         MENUS.register(bus); SERIALIZERS.register(bus); SOUNDS.register(bus);
         NeoForge.EVENT_BUS.register(GearEvents.class);
