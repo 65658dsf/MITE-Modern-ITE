@@ -15,6 +15,7 @@ import java.util.Random;
 import java.util.WeakHashMap;
 import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -26,8 +27,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -405,12 +408,19 @@ public final class ChestGemLayer<T extends LivingEntity, M extends HumanoidModel
         long seed = entity.getUUID().getMostSignificantBits() ^ entity.getUUID().getLeastSignificantBits();
         List<SocketGem> sockets = selectSockets(allSockets, seed);
         ItemStack chest = entity.getItemBySlot(EquipmentSlot.CHEST);
-        float front = chest.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot() == EquipmentSlot.CHEST
-                ? FRONT_Z : -2.3F / 16F;
+        boolean armored = chest.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot() == EquipmentSlot.CHEST;
+        float front = armored ? FRONT_Z : -2.3F / 16F;
         pose.pushPose();
         try {
             youngTransform(pose, parent);
+            Matrix4f base = weave == null ? null : new Matrix4f(pose.last().pose());
             parent.body.translateAndRotate(pose);
+            if (weave != null) {
+                boolean cape = entity instanceof AbstractClientPlayer player && player.isModelPartShown(PlayerModelPart.CAPE)
+                        && !chest.is(Items.ELYTRA) && player.getSkin().capeTexture() != null;
+                CapeSurface surface = cape ? GemAscensionClient.takeCape((Player) entity, pose.last().pose()) : null;
+                weave.fitToBack(base, pose.last().pose(), armored, cape, surface);
+            }
             // Switching a non-fixed render type closes its buffer: finish the base stars first.
             if (showStars) renderPass(pose, buffers.getBuffer(RenderType.entityTranslucent(STAR_TEXTURE, false)),
                     light, sockets, ticks, front, seed, false, weave);

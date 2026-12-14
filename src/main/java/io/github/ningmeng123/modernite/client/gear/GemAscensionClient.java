@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.client.gear;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.gear.EquippedGems;
 import io.github.ningmeng123.modernite.gear.GemAscension;
@@ -21,9 +22,12 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.model.pipeline.VertexConsumerWrapper;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 /** Per-wearer cloth and one-shot reveal. Only the local wearer gets a camera track. @author NingMeng123 */
@@ -94,6 +98,35 @@ public final class GemAscensionClient {
         PLAYERS.clear();
     }
 
+    public static boolean hasRibbons(Player player) {
+        return PLAYERS.containsKey(player);
+    }
+
+    /** The cape renders before our layer. Sample its faces without retaining the game's buffer. */
+    public static VertexConsumer followCape(Player player, VertexConsumer original) {
+        State state = PLAYERS.get(player);
+        if (state == null) return original;
+        state.count = 0;
+        return new VertexConsumerWrapper(original) {
+            @Override public VertexConsumer addVertex(float x, float y, float z) {
+                if (state.count < state.cape.length) {
+                    int i = state.count++;
+                    if (state.cape[i] == null) state.cape[i] = new Vector3f();
+                    state.cape[i].set(x, y, z);
+                }
+                return super.addVertex(x, y, z);
+            }
+        };
+    }
+
+    static CapeSurface takeCape(Player player, Matrix4f torso) {
+        State state = PLAYERS.get(player);
+        if (state == null || state.count == 0) return null;
+        int count = state.count;
+        state.count = 0;
+        return CapeSurface.find(state.cape, count, new Matrix4f(torso).invertAffine());
+    }
+
     static GemWeave weave(Player player, float partial) {
         State state = PLAYERS.get(player);
         return state == null ? null : new GemWeave(state.ribbons, state.time + partial, partial);
@@ -128,6 +161,8 @@ public final class GemAscensionClient {
 
     private static final class State {
         final RibbonPhysics[] ribbons = {new RibbonPhysics(false), new RibbonPhysics(true)};
+        final Vector3f[] cape = new Vector3f[24];
+        int count;
         int time = GemWeave.DURATION;
         CameraType perspective;
     }

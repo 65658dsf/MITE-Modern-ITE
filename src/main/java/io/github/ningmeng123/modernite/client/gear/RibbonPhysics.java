@@ -5,6 +5,7 @@ import org.joml.Vector3f;
 /** A pinned, inextensible chain in the wearer's body frame. +Y is down, +Z is back. @author NingMeng123 */
 final class RibbonPhysics {
     static final int SEGMENTS = 20;
+    static final float PIN_Y = .095F;
     final boolean silver;
     final float link;
     private final int side;
@@ -31,7 +32,7 @@ final class RibbonPhysics {
 
     private void reset() {
         for (int i = 0; i <= SEGMENTS; i++) {
-            current[i].set(side * (.145F + .36F * link * i), .115F + .48F * link * i, .15F + .8F * link * i);
+            current[i].set(i == 0 ? 0 : side * .43F * link * i, PIN_Y + .44F * link * i, .15F + .79F * link * i);
             previous[i].set(current[i]);
             velocity[i].zero();
         }
@@ -88,9 +89,10 @@ final class RibbonPhysics {
                     Vector3f next = current[i + 1];
                     b.mul(.8F).fma(.1F, a).fma(.1F, next);
                 }
-                // Leave room behind the shoulder for a swinging arm and behind the heels when jumping.
+                // Fan out from one central pin, then leave room for the arms and heels on turns.
+                b.x = side * Math.max(side * b.x, Math.min(.145F, i * .042F) + .15F * link * i);
                 b.z = Math.max(b.z, .15F + Math.min(.31F, i * .067F) + .004F * i);
-                b.y = Math.clamp(b.y, -.35F, floor);
+                b.y = Math.clamp(b.y, .08F - .012F * i, floor);
                 b.sub(a);
                 if (b.lengthSquared() < 1e-8F) b.set(0, 0, 1);
                 b.normalize(link).add(a);

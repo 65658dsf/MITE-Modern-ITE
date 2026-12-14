@@ -15,8 +15,8 @@ final class GemRibbons {
             0xFE1408, 0xDC1018, 0xFF5D1A, 0xA60615, 0xFF2607};
     private static final int[] GOLD = {0xFF7A11, 0xFF7412, 0xFFF69C, 0xFFAF20, 0xFFDF22, 0xFFFFAE,
             0xFFDF41, 0xFFB423, 0xFFF59C, 0xFF6710, 0xFF6B0F};
-    private static final int[] SILVER = {0xBCD1FF, 0x444965, 0xE8F2FF, 0x84839C, 0x9396AC, 0xEEEFFF,
-            0xA0A6B7, 0x686E86, 0xE0F2FF, 0x4B546C, 0xA3B7F7};
+    private static final int[] SILVER = {0x9CCEFF, 0x303A61, 0xDEEFFF, 0x596794, 0x7787AA, 0xCDDDF9,
+            0x889ABC, 0x52648E, 0xDBF6FF, 0x344475, 0x8DBDFF};
 
     private GemRibbons() {}
 
@@ -29,11 +29,11 @@ final class GemRibbons {
         boolean silver = lane == 1;
         Vector3f a = weave.strand(lane, 0), b = weave.strand(lane, 1F / GemWeave.STEPS);
         Section from = new Section(), to = new Section();
-        from.set(a, a, b, 0, weave, ticks, silver);
+        from.set(a, a, b, 0, weave, ticks, silver, null);
         for (int i = 1; i <= GemWeave.STEPS; i++) {
             float u = (float) i / GemWeave.STEPS;
             Vector3f next = i < GemWeave.STEPS ? weave.strand(lane, (float) (i + 1) / GemWeave.STEPS) : b;
-            to.set(a, b, next, u, weave, ticks, silver);
+            to.set(a, b, next, u, weave, ticks, silver, from.across);
             if (from.alpha > 0 || to.alpha > 0) {
                 for (int j = 0; j < EDGES.length - 1; j++) {
                     from.edge(pose, out, j);
@@ -63,9 +63,10 @@ final class GemRibbons {
         private final Vector3f normal = new Vector3f();
         private final int[] colors = new int[EDGES.length];
         private Vector3f center;
-        private float alpha, flare;
+        private float alpha, flare, light;
 
-        void set(Vector3f prev, Vector3f p, Vector3f next, float u, GemWeave weave, float ticks, boolean silver) {
+        void set(Vector3f prev, Vector3f p, Vector3f next, float u, GemWeave weave, float ticks, boolean silver,
+                 Vector3f previousAcross) {
             center = p;
             float settle = weave.settle(u);
             float wave = ticks * .21F - u * 6.8F + (silver ? 1.7F : 0F);
@@ -76,30 +77,48 @@ final class GemRibbons {
             float angle = 1.57F - settle * (1.57F + (silver ? -.35F : .35F) + .32F * sine);
             across.set((float) Math.cos(angle), (float) Math.sin(angle), 0);
             across.fma(-across.dot(tangent), tangent);
+            // Transport the width direction through tight bends without swapping the two edges.
+            if (across.lengthSquared() < .01F && previousAcross != null) {
+                across.set(previousAcross).normalize();
+                across.fma(-across.dot(tangent), tangent);
+            }
             if (across.lengthSquared() < .01F) across.set(0, 0, 1);
+            if (previousAcross != null && across.dot(previousAcross) < 0) across.negate();
             across.normalize();
             float connect = weave.connect(u);
             float width = (.012F + (silver ? .066F : .094F) * connect)
-                    * (.24F + .76F * GemWeave.ease(0, .16F, u)) * (1 - .8F * GemWeave.ease(.72F, 1, u));
+                    * (.085F + .915F * GemWeave.ease(0, .16F, u)) * (1 - .8F * GemWeave.ease(.72F, 1, u));
             tangent.cross(across, normal).mul(width * (.33F + .08F * sine));
             across.mul(width);
             alpha = connect * (1 - GemWeave.ease(.85F, 1, u)) * Math.max(settle, GemWeave.ease(0, .1F, u));
-            flare = 1.13F + .16F * sine + .84F * u;
-            float heat = GemWeave.ease(.14F, .91F, u + .05F * sine);
-            float gleam = (float) Math.pow(.5F + .5F * Math.cos(11 * u - ticks * .18F), 8);
+            light = GemWeave.light(u, ticks, silver);
+            flare = 1.13F + .16F * sine + .84F * u + .19F * light;
+            float heat = GemWeave.ease(.1F, .9F, u);
+            float root = settle * (1 - GemWeave.ease(0, .085F, u));
             for (int j = 0; j < colors.length; j++) {
-                int color = silver ? FastColor.ARGB32.lerp(heat * .85F, SILVER[j], 0xFFFFFF)
-                        : FastColor.ARGB32.lerp(heat, FIRE[j], GOLD[j]);
-                colors[j] = FastColor.ARGB32.lerp(.24F * gleam, color, silver ? 0xFFFFFF : 0xFFFFC6);
+                // Slant the highlight over the folded cross-section instead of flashing a whole row at once.
+                float glow = GemWeave.light(u + .055F * EDGES[j], ticks, silver);
+                float crest = GemWeave.ease(.75F, 1F, glow);
+                int color = silver
+                        ? FastColor.ARGB32.lerp(.4F * heat + .58F * glow, SILVER[j], 0xC6F4FF)
+                        : FastColor.ARGB32.lerp(heat + .84F * glow * (1 - heat), FIRE[j], GOLD[j]);
+                colors[j] = FastColor.ARGB32.lerp(Math.max(root, crest * (1F - .32F * Math.abs(EDGES[j]))),
+                        color, silver ? 0xFFFFFF : 0xFFFFE3);
             }
         }
 
         void edge(PoseStack.Pose pose, VertexConsumer out, int index) {
-            point(pose, out, EDGES[index], colors[index], Math.round(alpha * ALPHA[index]));
+            float edge = EDGES[index];
+            int opacity = ALPHA[index];
+            if (Math.abs(edge) >= 1F) {
+                edge *= 1F + .34F * light;
+                opacity = Math.round(opacity * (.8F + .95F * light));
+            }
+            point(pose, out, edge, colors[index], Math.round(alpha * opacity));
         }
 
         void fringe(PoseStack.Pose pose, VertexConsumer out, int side, float width) {
-            point(pose, out, side * flare + width, colors[2], Math.round(112 * alpha));
+            point(pose, out, side * flare + width, colors[2], Math.round((83 + 150 * light) * alpha));
         }
 
         void point(PoseStack.Pose pose, VertexConsumer out, float offset, int color, int opacity) {

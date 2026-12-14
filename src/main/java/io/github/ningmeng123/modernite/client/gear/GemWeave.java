@@ -1,20 +1,64 @@
 package io.github.ningmeng123.modernite.client.gear;
 
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
-/** Two helices of stars unwind into separate cape streamers on the upper back. @author NingMeng123 */
+/** Two helices of stars meet at one pin on the upper back and fan out as streamers. @author NingMeng123 */
 public final class GemWeave {
     static final int DURATION = 132;
     static final int STEPS = RibbonPhysics.SEGMENTS * 2;
     private static final float PI = (float) Math.PI;
     private final RibbonPhysics[] ribbons;
-    private final float partial;
+    private final Vector3f[][] points = new Vector3f[2][RibbonPhysics.SEGMENTS + 1];
     final float time;
 
     GemWeave(RibbonPhysics[] ribbons, float time, float partial) {
         this.ribbons = ribbons;
         this.time = time;
-        this.partial = partial;
+        for (int lane = 0; lane < points.length; lane++)
+            for (int i = 0; i < points[lane].length; i++)
+                points[lane][i] = ribbons[lane].sample(i, partial, new Vector3f());
+    }
+
+    /**
+     * The player layer already includes the animated torso. Keep the pin in that pose, but let
+     * the loose end follow the simulation in player space. Use the actual draw matrices so EMF,
+     * crouching and other animation layers work without inspecting or changing their model parts.
+     */
+    void fitToBack(Matrix4fc base, Matrix4fc torso, boolean armored, boolean cape, CapeSurface surface) {
+        if (time < 66) return;
+        Matrix4f intoTorso = new Matrix4f(torso).invertAffine().mul(base);
+        if (!intoTorso.isFinite()) return;
+        // In a prone pose the wearer's back points up. Keep the cloth on that side of the body.
+        float upright = ease(.16F, .76F, intoTorso.m22());
+        float back = (armored ? 3F : 2F) / 16F;
+        Vector3f pin = surface == null
+                ? new Vector3f(0, RibbonPhysics.PIN_Y, back + (cape ? 1.55F / 16F : 0))
+                : surface.pin();
+        Vector3f free = new Vector3f(), lastTarget = new Vector3f(), step = new Vector3f();
+        for (int lane = 0; lane < points.length; lane++) {
+            Vector3f[] strand = points[lane];
+            Vector3f origin = new Vector3f(strand[0]);
+            strand[0].set(pin);
+            lastTarget.set(pin);
+            for (int i = 1; i < strand.length; i++) {
+                Vector3f p = strand[i], prev = strand[i - 1];
+                float release = upright * ease(.04F, .55F, (float) i / RibbonPhysics.SEGMENTS);
+                p.sub(origin);
+                intoTorso.transformDirection(p, free);
+                p.lerp(free, release).add(pin);
+                p.z = Math.max(p.z, back + Math.min(.28F, i * .055F));
+                float link = ribbons[lane].link;
+                if (surface != null) surface.clear(p, i * link);
+                // Preserve the direction between raw targets. Measuring from the corrected point
+                // would fold the next link back on itself when a cape swings towards the camera.
+                p.sub(lastTarget, step);
+                lastTarget.set(p);
+                if (step.lengthSquared() < 1e-8F) step.set(0, 0, 1);
+                p.set(prev).add(step.normalize(link));
+            }
+        }
     }
 
     static float ease(float from, float to, float value) {
@@ -24,6 +68,14 @@ public final class GemWeave {
 
     static float cameraBlend(float time) {
         return ease(0, 27, time) * (1F - ease(106, DURATION, time));
+    }
+
+    /** Distance along the cloth, independent of which way it bends. A soft wake follows the bright front. */
+    static float light(float u, float ticks, boolean silver) {
+        float period = silver ? 33F : 29F;
+        float offset = .92F * u - (ticks % period) / period + (silver ? .39F : 0);
+        offset -= Math.round(offset);
+        return 1F - ease(0, offset < 0 ? .45F : .22F, Math.abs(offset));
     }
 
     public record Shot(float yaw, float pitch, float distance, float blend) {}
@@ -65,11 +117,11 @@ public final class GemWeave {
         position.y -= .18F * (float) Math.sin(lift * PI);
     }
 
-    /** Close the orbit behind the player before pulling its radius in toward the two back anchors. */
+    /** Close the orbit behind the player before drawing both strands into the central pin. */
     Vector3f strand(int lane, float u) {
         float wind = settle(u);
         RibbonPhysics ribbon = ribbons[lane];
-        Vector3f target = tail(ribbon, u);
+        Vector3f target = tail(points[lane], u);
         if (wind >= 1) return target;
         float spread = ease(36, 54, time);
         float offset = ribbon.silver ? -PI * .5F : PI * .5F;
@@ -82,18 +134,17 @@ public final class GemWeave {
         return target.set(radius * (float) Math.sin(angle), y + wind * (target.y - y), -radius * (float) Math.cos(angle));
     }
 
-    private Vector3f tail(RibbonPhysics physics, float u) {
+    private static Vector3f tail(Vector3f[] strand, float u) {
         float t = u * RibbonPhysics.SEGMENTS;
         int i = (int) t;
-        Vector3f a = physics.sample(i, partial, new Vector3f());
-        if (i == t) return a;
-        Vector3f b = physics.sample(i + 1, partial, new Vector3f());
-        Vector3f before = physics.sample(Math.max(0, i - 1), partial, new Vector3f());
-        Vector3f after = physics.sample(Math.min(RibbonPhysics.SEGMENTS, i + 2), partial, new Vector3f());
+        Vector3f a = strand[i];
+        if (i == t) return new Vector3f(a);
+        Vector3f b = strand[i + 1];
+        Vector3f before = strand[Math.max(0, i - 1)];
+        Vector3f after = strand[Math.min(RibbonPhysics.SEGMENTS, i + 2)];
         // Cubic Hermite interpolation keeps the silhouette smooth between simulated links.
         float f = t - i, h = f * f * (3F - 2F * f);
-        before.sub(b).mul(-.5F * f * (1F - f) * (1F - f));
-        after.sub(a).mul(-.5F * f * f * (1F - f));
-        return a.lerp(b, h).add(before).add(after);
+        float left = .5F * f * (1F - f) * (1F - f), right = .5F * f * f * (1F - f);
+        return new Vector3f(a).mul(1 - h + right).fma(h + left, b).fma(-left, before).fma(-right, after);
     }
 }

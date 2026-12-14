@@ -9,6 +9,7 @@ gradle.projectsEvaluated {
     client.systemProperty 'modern_ite.mobRenderAudit', 'true'
     client.systemProperty 'modern_ite.gemAscensionAudit', 'true'
     client.systemProperty 'modern_ite.gemAscensionFrames', p.providers.gradleProperty('modernIteGemAscensionFrames').getOrElse('false')
+    client.systemProperty 'modern_ite.gemAscensionCape', p.providers.gradleProperty('modernIteGemAscensionCape').getOrElse('false')
     client.systemProperty 'modern_ite.mobRenderAuditOutput', p.file('build/verification/gem-ascension/audit.json').absolutePath
     client.programArguments.addAll '--width', '1280', '--height', '800'
 }

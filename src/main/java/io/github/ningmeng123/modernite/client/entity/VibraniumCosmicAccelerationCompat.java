@@ -1,11 +1,13 @@
 package io.github.ningmeng123.modernite.client.entity;
 
 import com.mojang.logging.LogUtils;
+import io.github.ningmeng123.modernite.client.gear.GemAscensionClient;
 import io.github.ningmeng123.modernite.entity.ArmorAuraRules;
 import java.lang.reflect.Method;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
-/** Keeps a cosmic wearer's native armor and custom shader in the same ordered pipeline. @author NingMeng123 */
+/** Keep armor, cosmic overlays and gem ribbons in the same ordered pipeline. @author NingMeng123 */
 public final class VibraniumCosmicAccelerationCompat {
     private static final Access ACCESS = Access.find();
 
@@ -13,17 +15,19 @@ public final class VibraniumCosmicAccelerationCompat {
 
     /** AR accelerates the original BufferSource through mixins, so instanceof cannot detect it. */
     public static boolean begin(LivingEntity entity) {
-        if (ACCESS == null || !ArmorAuraRules.fullProtectionFive(entity)) return false;
+        if (ACCESS == null) return false;
+        boolean ribbons = entity instanceof Player player && GemAscensionClient.hasRibbons(player);
+        if (!ribbons && !ArmorAuraRules.fullProtectionFive(entity)) return false;
         try {
             if (!Boolean.TRUE.equals(ACCESS.enabled.invoke(null))
                     || !Boolean.TRUE.equals(ACCESS.accelerated.invoke(null))) return false;
             // This public stack controller is specifically provided for modded entities. Merely
-            // bypassing acceleration on the star mesh draws it BEFORE AR's queued base armor.
+            // bypassing acceleration on the effect draws it BEFORE AR's queued base armor.
             // Scope the complete wearer, including its base model, native armor and GUI portrait.
             ACCESS.vanilla.invoke(null);
             return true;
         } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Cannot enter the scoped cosmic armor render pipeline", failure);
+            throw new IllegalStateException("Cannot enter the scoped wearer render pipeline", failure);
         }
     }
 
