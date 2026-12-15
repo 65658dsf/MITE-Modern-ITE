@@ -8,6 +8,15 @@
         "class": "io/github/ningmeng123/modernite/gear/WeaponKillGrowth",
         "field": "EXPERIENCE"
       }
+    },
+    {
+      "enum": "io/github/ningmeng123/mite/progression/GearModifier",
+      "name": "MODERN_ITE_ARMOR_THORNS",
+      "constructor": "(Lnet/minecraft/resources/ResourceLocation;IIFLjava/util/function/Predicate;)V",
+      "parameters": {
+        "class": "io/github/ningmeng123/modernite/gear/ArmorThorns",
+        "field": "THORNS"
+      }
     }
   ]
 }

@@ -12,6 +12,7 @@ import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.config.IteConfig;
+import io.github.ningmeng123.modernite.content.ExtremeContent;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -27,6 +28,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
@@ -105,6 +107,16 @@ public final class ExtremeEnchantments {
     public static boolean applicable(String id,ItemStack stack,boolean original) {
         ToolFamily family=R196EnchantmentCatalog.family(stack);
         boolean club=family==ToolFamily.CUDGEL || family==ToolFamily.CLUB || stack.is(Items.WOODEN_SWORD);
+        // R196 daggers and knives inherit ItemSword, hammers inherit ItemPickaxe and mattocks inherit ItemShovel.
+        boolean blade=family==ToolFamily.DAGGER || family==ToolFamily.KNIFE;
+        boolean hammer=family==ToolFamily.WAR_HAMMER;
+        switch (id) {
+            case "disarming", "mite:disarming" -> { return original || blade; }
+            case "piercing", "mite:piercing", "efficiency", "minecraft:efficiency" -> { return original || hammer; }
+            case "silk_touch", "minecraft:silk_touch", "fortune", "minecraft:fortune" -> {
+                return original || hammer || family==ToolFamily.MATTOCK;
+            }
+        }
         if(id.equals("vampiric") || id.equals("mite:vampiric")) {
             var tool=EquipmentDurability.toolProfile(stack);
             if(tool!=null && tool.materialDurability()>=256F) return false;
@@ -125,18 +137,20 @@ public final class ExtremeEnchantments {
             case "plucking" -> family==ToolFamily.MATTOCK;
             case "reaping" -> family==ToolFamily.SCYTHE;
             case "defenced" -> family!=null && "vibranium".equals(GearProgression.material(stack));
-            case "crit" -> family==ToolFamily.SWORD || family==ToolFamily.CUDGEL || family==ToolFamily.CLUB;
+            case "crit" -> family==ToolFamily.SWORD || blade || club;
             case "extend" -> family!=null;
             case "emergency" -> armor;
-            case "conqueror","experience" -> weapon;
-            case "beheading" -> family==ToolFamily.AXE;
+            case "conqueror" -> weapon || blade || stack.is(ExtremeContent.METAL_CLUBS);
+            case "experience" -> weapon;
+            case "beheading" -> family==ToolFamily.AXE || family==ToolFamily.HATCHET || family==ToolFamily.BATTLE_AXE;
             default -> false;
         };
     }
     public static boolean compatible(String left,String right,boolean original) {
-        return original && !(isChain(left)&&right.equals("minecraft:silk_touch")||isChain(right)&&left.equals("minecraft:silk_touch"));
+        return original && !(isChain(left)&&isSilkTouch(right)||isChain(right)&&isSilkTouch(left));
     }
     private static boolean isChain(String id) { return id.equals("chain")||id.equals("modern_ite:chain"); }
+    private static boolean isSilkTouch(String id) { return id.equals("silk_touch")||id.equals("minecraft:silk_touch"); }
     public static GearAffixRules.Definition affixDefinition(ItemStack stack,Holder<Enchantment> holder,GearAffixRules.Definition original) {
         var definition=holder.unwrapKey().map(k->definition(k.location().toString())).orElse(null);
         return definition==null ? original : new GearAffixRules.Definition(definition.weight(),definition.maximum());
@@ -191,7 +205,7 @@ public final class ExtremeEnchantments {
         hits.putInt(key,Math.min(1000000,Math.max(0,hits.getInt(key))+1));root.put("modern_ite:stepped_mobs_v1",hits);
     }
     @SubscribeEvent(priority=EventPriority.HIGH) public static void incoming(LivingIncomingDamageEvent event) {
-        if(event.isCanceled()||event.getEntity().level().isClientSide) return;
+        if(event.isCanceled()||event.getEntity().level().isClientSide||event.getSource().is(DamageTypes.THORNS)) return;
         if(event.getEntity() instanceof Player defender&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
             int hits=priorMobHits(defender,mob);
             double step=Math.min(IteConfig.number("stepped_mob_damage_progress_max"),IteConfig.number("stepped_mob_damage_factor"));
@@ -227,6 +241,7 @@ public final class ExtremeEnchantments {
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event) {
         if(event.getEntity().level().isClientSide||event.getNewDamage()<=0) return;
         if(event.getEntity() instanceof ServerPlayer injured&&injured.isAlive()&&injured.getHealth()<=injured.getMaxHealth()*.3F)activateEmergency(injured);
+        if(event.getSource().is(DamageTypes.THORNS)) return;
         if(event.getSource().getDirectEntity() instanceof Player player && event.getSource().getEntity()==player&&!immuneConqueror(event.getEntity())
                 &&(steppedPlayer(player,event.getEntity())||level(player.getMainHandItem(),"conqueror")>0)) {
             var data=event.getEntity().getPersistentData();String key="modern_ite:conqueror_"+player.getUUID();

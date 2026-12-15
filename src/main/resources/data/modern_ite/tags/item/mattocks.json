@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "mite:adamantium_mattock",
+    "mite:ancient_metal_mattock",
+    "mite:copper_mattock",
+    "mite:golden_mattock",
+    "mite:iron_mattock",
+    "mite:mithril_mattock",
+    "mite:rusted_iron_mattock",
+    "mite:silver_mattock",
+    "mite:vibranium_mattock"
+  ]
+}

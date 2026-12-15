@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "mite:adamantium_dagger",
+    "mite:ancient_metal_dagger",
+    "mite:copper_dagger",
+    "mite:flint_knife",
+    "mite:golden_dagger",
+    "mite:iron_dagger",
+    "mite:mithril_dagger",
+    "mite:obsidian_knife",
+    "mite:rusted_iron_dagger",
+    "mite:silver_dagger",
+    "mite:vibranium_dagger",
+    "mite:vibranium_knife",
+    "modern_ite:iron_knife",
+    "modern_ite:ancient_metal_knife",
+    "modern_ite:mithril_knife",
+    "modern_ite:adamantium_knife"
+  ]
+}

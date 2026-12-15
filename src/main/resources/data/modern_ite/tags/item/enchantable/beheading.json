@@ -38,6 +38,26 @@
     {
       "id": "mite:vibranium_axe",
       "required": false
-    }
+    },
+    "mite:adamantium_battle_axe",
+    "mite:adamantium_hatchet",
+    "mite:ancient_metal_battle_axe",
+    "mite:ancient_metal_hatchet",
+    "mite:copper_battle_axe",
+    "mite:copper_hatchet",
+    "mite:flint_hatchet",
+    "mite:golden_battle_axe",
+    "mite:golden_hatchet",
+    "mite:iron_battle_axe",
+    "mite:iron_hatchet",
+    "mite:mithril_battle_axe",
+    "mite:mithril_hatchet",
+    "mite:obsidian_hatchet",
+    "mite:rusted_iron_battle_axe",
+    "mite:rusted_iron_hatchet",
+    "mite:silver_battle_axe",
+    "mite:silver_hatchet",
+    "mite:vibranium_battle_axe",
+    "mite:vibranium_hatchet"
   ]
 }

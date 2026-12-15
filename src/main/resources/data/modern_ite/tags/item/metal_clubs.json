@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "modern_ite:club_adamantium",
+    "modern_ite:club_ancient_metal",
+    "modern_ite:club_copper",
+    "modern_ite:club_gold",
+    "modern_ite:club_iron",
+    "modern_ite:club_mithril",
+    "modern_ite:club_silver",
+    "modern_ite:club_vibranium"
+  ]
+}

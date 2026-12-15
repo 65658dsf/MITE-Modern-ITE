@@ -20,7 +20,8 @@ public final class ProtectionTomeRecipe extends CustomRecipe {
     private static final ResourceLocation LEGACY_PROTECTION = ResourceLocation.withDefaultNamespace("protection");
     private static final List<ResourceLocation> REPLACED = List.of(
             GearModifier.ARMOR_FIRE_PROTECTION.id(), GearModifier.ARMOR_EXPLOSION_PROTECTION.id(),
-            GearModifier.ARMOR_PROJECTILE_PROTECTION.id(), ResourceLocation.withDefaultNamespace("fire_protection"),
+            GearModifier.ARMOR_PROJECTILE_PROTECTION.id(), ArmorThorns.THORNS.getValue().id(),
+            ResourceLocation.withDefaultNamespace("fire_protection"),
             ResourceLocation.withDefaultNamespace("blast_protection"), ResourceLocation.withDefaultNamespace("projectile_protection"),
             ResourceLocation.withDefaultNamespace("thorns"));
     public ProtectionTomeRecipe(CraftingBookCategory category) { super(category); }

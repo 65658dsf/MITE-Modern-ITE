@@ -102,6 +102,8 @@
     {
       "id": "mite:vibranium_war_hammer",
       "required": false
-    }
+    },
+    "#modern_ite:short_blades",
+    "#modern_ite:metal_clubs"
   ]
 }

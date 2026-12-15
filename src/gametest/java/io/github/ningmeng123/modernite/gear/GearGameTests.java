@@ -285,7 +285,7 @@ public final class GearGameTests {
     public static void protectionTomeConvertsCurrentModifiersAtTheGrowthCap(GameTestHelper h) {
         var recipe = new ProtectionTomeRecipe(CraftingBookCategory.EQUIPMENT);
         for (GearModifier replaced : java.util.List.of(GearModifier.ARMOR_FIRE_PROTECTION,
-                GearModifier.ARMOR_EXPLOSION_PROTECTION, GearModifier.ARMOR_PROJECTILE_PROTECTION)) {
+                GearModifier.ARMOR_EXPLOSION_PROTECTION, GearModifier.ARMOR_PROJECTILE_PROTECTION, ArmorThorns.THORNS.getValue())) {
             ItemStack armor = new ItemStack(MiteArmorContent.get("mite:mithril_chestplate"));
             armor.setDamageValue(24);
             armor.set(ExtremeGear.FORGE_GRADE.get(), 2);

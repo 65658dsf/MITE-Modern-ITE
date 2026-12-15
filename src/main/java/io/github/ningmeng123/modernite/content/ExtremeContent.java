@@ -16,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -26,6 +27,8 @@ import net.neoforged.neoforge.registries.*;
 
 /** Active Extreme and ITE content, sharing existing MITE material identities. @author NingMeng123 */
 public final class ExtremeContent {
+    public static final TagKey<Item> METAL_CLUBS = TagKey.create(Registries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(ModernIte.MOD_ID, "metal_clubs"));
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ModernIte.MOD_ID);
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ModernIte.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ModernIte.MOD_ID);

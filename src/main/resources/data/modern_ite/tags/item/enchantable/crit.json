@@ -36,37 +36,7 @@
       "id": "mite:wooden_cudgel",
       "required": false
     },
-    {
-      "id": "modern_ite:club_adamantium",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_ancient_metal",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_copper",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_gold",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_iron",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_mithril",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_silver",
-      "required": false
-    },
-    {
-      "id": "modern_ite:club_vibranium",
-      "required": false
-    }
+    "#modern_ite:short_blades",
+    "#modern_ite:metal_clubs"
   ]
 }
