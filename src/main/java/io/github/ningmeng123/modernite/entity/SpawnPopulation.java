@@ -210,7 +210,8 @@ public final class SpawnPopulation {
         private boolean matches(Mob mob,Mob candidate,AABB box,UUID owner,boolean monstersOnly,Boolean deepOnly) {
             return (candidate==null||!mob.getUUID().equals(candidate.getUUID()))&&!excluded.contains(mob.getUUID())&&living(mob)
                     &&(!monstersOnly||R196MobSpawning.category(mob)==io.github.ningmeng123.mite.rules.R196SpawnRules.Category.MONSTER)
-                    &&(deepOnly==null||deep(mob,(ServerLevel)mob.level())==deepOnly)
+                    &&(deepOnly==null||deep(mob,(ServerLevel)mob.level())==deepOnly
+                        &&!R196MobSpawning.inactiveNaturalMonster(mob,(ServerLevel)mob.level()))
                     &&(box==null||box.intersects(mob.getBoundingBox()))
                     &&(owner==null||mob.getPersistentData().hasUUID(SUMMONER)&&owner.equals(mob.getPersistentData().getUUID(SUMMONER)));
         }

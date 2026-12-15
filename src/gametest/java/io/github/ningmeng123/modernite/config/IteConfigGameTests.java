@@ -158,7 +158,7 @@ public final class IteConfigGameTests {
         boolean grace=io.github.ningmeng123.modernite.world.ExtremeWorldState.graceEnded(level);
         var before=IteConfig.localSnapshot();
         var changes=Map.<String,Object>ofEntries(
-                Map.entry("mob_max_spawn_count_chunk_base",20),Map.entry("mob_max_spawn_count_day_minimum",30),
+                Map.entry("hostile_spawn_grace_ticks",13000),Map.entry("mob_max_spawn_count_chunk_base",10),Map.entry("mob_max_spawn_count_day_minimum",30),
                 Map.entry("mob_max_spawn_count_day_maximum",250),Map.entry("mob_max_spawn_count_increase_per_day",2D),
                 Map.entry("blood_moon_max_hostile_fraction",3D),Map.entry("deep_hostile_cap_multiplier",2D),Map.entry("local_hostile_limit",7),
                 Map.entry("blood_moon_local_hostile_limit",9),Map.entry("hostile_spawn_groups",6),
@@ -175,10 +175,10 @@ public final class IteConfigGameTests {
             h.assertTrue(policy.spawnGroups(context,3)==6&&policy.spawnAttempts(context,null,4)==2,
                     "The actual natural-spawn policy immediately reads refreshed groups and attempts");
             level.setDayTime(143*24000L);
-            h.assertTrue(policy.monsterCap(level,false,256,0)==310&&policy.monsterCap(level,true,256,0)==620&&policy.spawnGroups(context,3)==8,
-                    "Blood dates multiply only the chunk cap and use their own configured groups");
+            h.assertTrue(policy.monsterCap(level,false,256,0)==810&&policy.monsterCap(level,true,256,0)==1620&&policy.spawnGroups(context,3)==8,
+                    "Blood dates multiply the combined cap and use their own configured groups");
             IteConfig.setting("mob_max_spawn_count_day_maximum").set(0);IteConfig.refresh();
-            h.assertTrue(policy.monsterCap(level,false,256,0)==348,"Zero date maximum removes the ceiling rather than disabling growth");
+            h.assertTrue(policy.monsterCap(level,false,256,0)==924,"Zero date maximum removes the ceiling rather than disabling growth");
             IteConfig.setting("hostile_spawn_attempts").set(0);IteConfig.refresh();
             h.assertTrue(policy.spawnAttempts(context,null,4)==0,"Zero attempts stops the active spawning loop without removing monsters");
             level.setDayTime(1000);history.restoreProgress(1);

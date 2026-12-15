@@ -24,9 +24,9 @@ public final class BundledDefaultsGameTests {
                 var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             compare(helper, new TomlParser().parse(reader), List.of());
         }
-        helper.assertValueEqual(IteConfig.localSnapshot(), IteConfig.defaults(), "Loaded ITE scalar snapshot matches the factory preset, including shared day three");
-        helper.assertValueEqual(IteConfig.defaults().get("hostile_spawn_interval_ticks"), 5,
-                "The factory natural-spawn scheduler interval is five ticks");
+        helper.assertValueEqual(IteConfig.localSnapshot(), IteConfig.defaults(), "Loaded ITE scalar snapshot matches the factory preset, including the Extreme start day");
+        helper.assertValueEqual(IteConfig.defaults().get("hostile_spawn_interval_ticks"), 1,
+                "The factory natural-spawn scheduler interval is one tick");
         helper.assertValueEqual(IteConfig.validated(java.util.Map.of("hostile_spawn_interval_ticks", 3))
                         .get("hostile_spawn_interval_ticks"), 3,
                 "An explicitly saved interval keeps its configured value");

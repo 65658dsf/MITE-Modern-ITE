@@ -40,9 +40,15 @@ public final class FeedbackMobBalanceGameTests {
     private FeedbackMobBalanceGameTests() {}
 
     @GameTest(template="gear_empty",batch="feedback_balance")
-    public static void tyrantsAndDragonZombiesUnlockOnlyAfterThirtyTwoCompleteDays(GameTestHelper h) {
+    public static void tyrantsAndDragonZombiesUseTheConfiguredSpeciesDates(GameTestHelper h) {
         try(var site=new SpawnBalanceGameTests.Site(h);var settings=new IteReferenceSpawnGameTests.Settings()) {
-            settings.set("extreme_mob_spawn_limit_day",3);
+            settings.set("extreme_mob_spawn_limit_day",1);
+            site.date(1,1,true);
+            for(var kind:List.of(ExtremeKind.DRAGON_ZOMBIE,ExtremeKind.SKELETON_ELITE_LORD)) {
+                h.assertTrue(SpawnPopulation.automaticAllowed(site.level,ExtremeMobs.type(kind)),
+                        "Extreme LH has no extra 32-day delay for "+kind);
+                settings.set(kind.id()+"_spawn_limit_day",33);
+            }
             for(int day:new int[]{3,32,33}) {
                 site.date(day,day,true);
                 var pos=BlockPos.containing(site.origin);
@@ -62,18 +68,20 @@ public final class FeedbackMobBalanceGameTests {
     }
 
     @GameTest(template="gear_empty",batch="feedback_balance")
-    public static void dragonZombieRarityIsAnIndependentSpeciesFactorAfterConfiguredWeights(GameTestHelper h) {
+    public static void dragonZombieUsesItsFullConfiguredWeight(GameTestHelper h) {
         var rates=io.github.ningmeng123.modernite.config.IteSpawnConfig.effectiveSnapshot();
         var weights=io.github.ningmeng123.modernite.config.IteSpawnConfig.effectiveWeights();
         boolean remote=rates!=io.github.ningmeng123.modernite.config.IteSpawnConfig.localSnapshot()
                 ||weights!=io.github.ningmeng123.modernite.config.IteSpawnConfig.localWeights();
         try(var site=new SpawnBalanceGameTests.Site(h)) {
-            io.github.ningmeng123.modernite.config.IteSpawnConfig.receiveServerSnapshot(Map.of(),Map.of("modern_ite:dragon_zombie",100D));
-            var ordinary=new io.github.ningmeng123.mite.worldgen.R196MobSpawning.Entry(EntityType.ZOMBIE,"tw",R196SpawnRules.Category.MONSTER,100,1,1,1,false);
+            // Pin both weights in the same snapshot so a saved base zombie override cannot affect the control.
+            io.github.ningmeng123.modernite.config.IteSpawnConfig.receiveServerSnapshot(Map.of(),
+                    Map.of("modern_ite:dragon_zombie",100D,"modern_ite:zombie_chaos",100D));
+            var ordinary=new io.github.ningmeng123.mite.worldgen.R196MobSpawning.Entry(ExtremeMobs.type(ExtremeKind.ZOMBIE_CHAOS),null,R196SpawnRules.Category.MONSTER,10,1,1,1,true);
             var dragon=new io.github.ningmeng123.mite.worldgen.R196MobSpawning.Entry(ExtremeMobs.type(ExtremeKind.DRAGON_ZOMBIE),null,R196SpawnRules.Category.MONSTER,3,1,1,1,true);
             var random=RandomSource.create(196);int dragons=0;
             for(int i=0;i<4096;i++)if(io.github.ningmeng123.mite.worldgen.ConfiguredMonsterSpawns.choose(site.level,BlockPos.containing(site.origin),R196SpawnRules.Category.MONSTER,List.of(ordinary,dragon),random,true).type()==dragon.type())dragons++;
-            h.assertTrue(dragons>1200&&dragons<1500,"Equal configured weights become 100:50 after the independent half-factor; observed "+dragons+"/4096");
+            h.assertTrue(dragons>1900&&dragons<2200,"Equal weights select both types equally often. Observed "+dragons+"/4096");
             h.assertTrue(io.github.ningmeng123.modernite.config.IteSpawnConfig.effectiveSnapshot().isEmpty(),"Species balancing leaves the user's configured rate list unchanged");
         }finally{
             if(remote)io.github.ningmeng123.modernite.config.IteSpawnConfig.receiveServerSnapshot(rates,weights);

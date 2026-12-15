@@ -60,10 +60,12 @@ public final class NaturalSpawnPlacementGameTests {
             for (ExtremeKind kind : List.of(ExtremeKind.ZOMBIE_IRON_BUCKET, ExtremeKind.MIRROR_SKELETON,
                     ExtremeKind.RUN_CREEPER, ExtremeKind.RED_GHOUL)) {
                 Mob mob = site.mob(kind);
+                mob.getRandom().setSeed(0L);
                 helper.assertTrue(site.level.noCollision(mob) && mob.checkSpawnRules(site.level, MobSpawnType.NATURAL),
                         "The original collision and species predicates alone admit the void candidate " + kind);
                 helper.assertFalse(qualifies(mob, site), "The actual scheduler qualification rejects dark void: " + kind);
                 site.set(site.pos.below(), Blocks.STONE.defaultBlockState());
+                mob.getRandom().setSeed(0L);
                 helper.assertTrue(qualifies(mob, site), "The same entity qualifies after adding a real floor: " + kind);
                 site.set(site.pos.below(), Blocks.AIR.defaultBlockState());
             }
@@ -76,6 +78,7 @@ public final class NaturalSpawnPlacementGameTests {
         try (Site site = new Site(helper)) {
             Mob mob = site.mob(ExtremeKind.ZOMBIE_IRON_BUCKET);
             site.set(site.pos.below(), Blocks.STONE.defaultBlockState());
+            mob.getRandom().setSeed(0L);
             helper.assertTrue(qualifies(mob, site), "The clear supported control is eligible");
             site.set(site.pos.above(), Blocks.STONE.defaultBlockState());
             helper.assertFalse(qualifies(mob, site), "The real upper body cannot intersect a solid block");
@@ -118,7 +121,7 @@ public final class NaturalSpawnPlacementGameTests {
     }
 
     @GameTest(template = "gear_empty", batch = "spawn_light_boundaries", timeoutTicks = 150)
-    public static void oneAndSevenBlockLightRejectButCompleteDarknessAllows(GameTestHelper helper) {
+    public static void caveLightRollAllowsOneThroughSevenAndRejectsEight(GameTestHelper helper) {
         Site site=new Site(helper);
         helper.testInfo.addListener(new GameTestListener() {
             @Override public void testStructureLoaded(GameTestInfo info) {}
@@ -127,21 +130,35 @@ public final class NaturalSpawnPlacementGameTests {
             @Override public void testFailed(GameTestInfo info,GameTestRunner runner) {site.close();}
         });
         site.set(site.pos.below(),Blocks.STONE.defaultBlockState());
+        site.set(site.pos.above(3),Blocks.STONE.defaultBlockState());
         Mob mob=site.mob(ExtremeKind.ZOMBIE_IRON_BUCKET);BlockPos lamp=site.pos.offset(2,0,0);
         helper.startSequence()
                 .thenWaitUntil(()->helper.assertTrue(site.level.getBrightness(LightLayer.BLOCK,site.pos)==0,"Control cell is fully dark"))
                 .thenExecute(()->{
+                    mob.getRandom().setSeed(0L);
                     helper.assertTrue(qualifies(mob,site),"A supported dark cave candidate remains eligible");
                     site.set(lamp,Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL,3));
                 })
                 .thenWaitUntil(()->helper.assertTrue(site.level.getBrightness(LightLayer.BLOCK,site.pos)==1,"Light engine reaches the one-light boundary"))
                 .thenExecute(()->{
-                    helper.assertFalse(qualifies(mob,site),"Even one block-light level suppresses an extreme natural monster");
+                    verifyLightRoll(helper,mob,site);
                     site.set(lamp,Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL,9));
                 })
                 .thenWaitUntil(()->helper.assertTrue(site.level.getBrightness(LightLayer.BLOCK,site.pos)==7,"Light engine reaches the old seven-light boundary"))
-                .thenExecute(()->helper.assertFalse(qualifies(mob,site),"The former level-seven threshold no longer permits a spawn"))
+                .thenExecute(()->{
+                    verifyLightRoll(helper,mob,site);
+                    site.set(lamp,Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL,10));
+                })
+                .thenWaitUntil(()->helper.assertTrue(site.level.getBrightness(LightLayer.BLOCK,site.pos)==8,"Light reaches level eight"))
+                .thenExecute(()->helper.assertFalse(qualifies(mob,site),"A cave roll never reaches eight"))
                 .thenSucceed();
+    }
+
+    private static void verifyLightRoll(GameTestHelper helper,Mob mob,Site site) {
+        int accepted=0;
+        mob.getRandom().setSeed(12345L);
+        for(int i=0;i<128;i++) if(qualifies(mob,site)) accepted++;
+        helper.assertTrue(accepted>0&&accepted<128,"Cave light is subject to the Extreme LH random roll");
     }
 
     private static boolean qualifies(Mob mob, Site site) {

@@ -152,6 +152,7 @@ public final class ExtremeDeathAndExplosionGameTests {
             {
                 var settings=new java.util.HashMap<>(settingsBefore);
                 settings.put("extreme_mob_spawn_limit_day",999);
+                settings.put("hostile_spawn_grace_ticks",13000);
                 IteConfig.receiveServerSnapshot(settings);
                 site.date(33,33,true);
                 h.assertFalse(SpawnPopulation.automaticAllowed(site.level,ExtremeMobs.type(ExtremeKind.MIMIC_ZOMBIE)),

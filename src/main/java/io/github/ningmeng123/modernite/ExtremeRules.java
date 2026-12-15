@@ -63,6 +63,7 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     @Override public long bloodMoonCount(long day,long original) { return ExtremeCalendar.bloodCount(day); }
     @Override public boolean referenceSpawningSettings(boolean original) { return IteReferenceSpawns.enabled(); }
     @Override public boolean referenceHostileSpawning(ServerLevel level,boolean original) { return referenceSpawningSettings(original); }
+    @Override public boolean extremeHostileSpawning() { return true; }
     @Override public boolean configurableHostileSpawningSettings() { return true; }
     private static List<io.github.ningmeng123.modernite.config.IteConfig.Option> spawningOptions() {
         var priority=List.of("extreme_mob_spawn_limit_day","hostile_spawn_grace_ticks","natural_local_hostile_limit","full_moon_natural_local_hostile_limit",
@@ -133,23 +134,36 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     }
     @Override public int spawnGroups(MiteExtensions.SpawnContext context,int original) {
         if(context.category()!=R196SpawnRules.Category.MONSTER)return original;
+        if(ExtremeWorldState.graceActive(context.level()))return 0;
         boolean blood=blood(context.level());
-        return ExtremeWorldState.graceActive(context.level())?0:io.github.ningmeng123.modernite.config.IteConfig.integer(blood?"blood_moon_hostile_spawn_groups":"hostile_spawn_groups");
+        int groups=io.github.ningmeng123.modernite.config.IteConfig.integer(blood?"blood_moon_hostile_spawn_groups":"hostile_spawn_groups");
+        if(groups>0 && context.level().dimension()==Level.NETHER && context.level().getRandom().nextInt(5)<3)groups++;
+        return groups;
     }
     @Override public int spawnAttempts(MiteExtensions.SpawnContext context,EntityType<?> selected,int original) {
         if(context.category()!=R196SpawnRules.Category.MONSTER)return original;
         if(ExtremeWorldState.graceActive(context.level()))return 0;
         int configured=io.github.ningmeng123.modernite.config.IteConfig.integer("hostile_spawn_attempts");
-        return original>4&&configured>0?(int)Math.min(Integer.MAX_VALUE,(long)configured*original/4):configured;
+        if(configured==0)return 0;
+        boolean blood=blood(context.level());
+        // The LH byte counter wraps at 128 for a blood-moon phase spider. Finish this attempt only.
+        if(original==64)return blood?0:configured*16;
+        if(context.level().dimension()==Level.NETHER)return Math.min(configured+1,16);
+        return blood?configured*2:configured;
     }
-    @Override public int spawnJitter(MiteExtensions.SpawnContext context,int original) { return !IteReferenceSpawns.enabled()&&context.category()==R196SpawnRules.Category.MONSTER&&blood(context.level())?8:original; }
-    @Override public int distantHostileSkipBound(MiteExtensions.SpawnContext context,int original) { return !IteReferenceSpawns.enabled()&&context.category()==R196SpawnRules.Category.MONSTER&&blood(context.level())?4:original; }
+    private static boolean bloodMonster(MiteExtensions.SpawnContext context) {
+        return context.category()==R196SpawnRules.Category.MONSTER&&blood(context.level());
+    }
+    @Override public int spawnJitter(MiteExtensions.SpawnContext context,int original) { return bloodMonster(context)?8:original; }
+    @Override public int distantHostileSkipBound(MiteExtensions.SpawnContext context,int original) { return bloodMonster(context)?4:original; }
     @Override public boolean spawnDistance(MiteExtensions.SpawnContext context,BlockPos pos,double nearestSq,double spawnSq,boolean close,boolean original) {
         if(context.category()!=R196SpawnRules.Category.MONSTER)return original;
-        if(IteReferenceSpawns.enabled())return !ExtremeWorldState.graceActive(context.level())&&original;
-        return !ExtremeWorldState.graceActive(context.level())&&spawnSq>=576&&nearestSq>=576;
+        if(!original||ExtremeWorldState.graceActive(context.level()))return false;
+        return !blood(context.level())||spawnSq>=576&&nearestSq>=(close?144:1024);
     }
-    @Override public boolean outdoorAllows(MiteExtensions.SpawnContext context,Mob mob,boolean original) { return !IteReferenceSpawns.enabled()&&blood(context.level())||original; }
+    @Override public boolean outdoorAllows(MiteExtensions.SpawnContext context,Mob mob,boolean original) {
+        return bloodMonster(context)||original;
+    }
     @Override public boolean ownsMonsterSpawnSettings(String entityId) { return IteSpawnConfig.owns(entityId); }
     @Override public double monsterSpawnMultiplier(EntityType<?> type,double original) {
         String id=BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
@@ -159,19 +173,13 @@ public final class ExtremeRules implements MiteExtensions.Policy {
         String id=BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
         return IteSpawnConfig.owns(id)?IteSpawnConfig.weight(id,original):original;
     }
-    @Override public double monsterSpawnWeightMultiplier(MiteExtensions.SpawnContext context,BlockPos pos,EntityType<?> type,double original) {
-        // A species balance factor is independent of the player's saved natural-spawn preset.
-        if(type==ExtremeMobs.type(ExtremeKind.DRAGON_ZOMBIE))return original*.5D;
-        if(type!=EntityType.ZOMBIFIED_PIGLIN||!naturalPigmanReplacementAllowed(context.level()))return original;
-        double parent=ConfiguredMonsterSpawns.multiplier(type);
-        double lord=ConfiguredMonsterSpawns.multiplier(ExtremeMobs.type(ExtremeKind.ZOMBIE_PIGMAN_LORD));
-        return .8D*parent+.2D*lord;
-    }
-    /** Same admission gate as the natural pigman finalization path. */
-    public static boolean naturalPigmanReplacementAllowed(ServerLevel level) {
-        return level.getServer().isSameThread()
-                &&!IteReferenceSpawns.enabled()
-                &&SpawnPopulation.automaticAllowed(level,ExtremeMobs.type(ExtremeKind.ZOMBIE_PIGMAN_LORD));
+    @Override public R196MobSpawning.Entry naturalSpawnVariant(ServerLevel level,R196MobSpawning.Entry entry,net.minecraft.util.RandomSource random) {
+        if(entry.type()!=EntityType.ZOMBIFIED_PIGLIN)return entry;
+        var lord=ExtremeMobs.type(ExtremeKind.ZOMBIE_PIGMAN_LORD);
+        // EXSpawnCondition replaces the selected group before placement, with no extra entity on finalize.
+        if(!SpawnPopulation.automaticAllowed(level,lord)||ConfiguredMonsterSpawns.weight(lord,1D)==0D
+                ||!ConfiguredMonsterSpawns.replacement(random,.2D,entry.type(),lord,()->random.nextInt(5)==0))return entry;
+        return new R196MobSpawning.Entry(lord,null,entry.category(),entry.weight(),1,1,1,true);
     }
     @Override public List<R196MobSpawning.Entry> spawnPool(MiteExtensions.SpawnContext context,BlockPos pos,List<R196MobSpawning.Entry> original) {
         if(IteReferenceSpawns.enabled()) {

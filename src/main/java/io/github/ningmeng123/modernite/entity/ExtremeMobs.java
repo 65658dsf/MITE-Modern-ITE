@@ -114,14 +114,41 @@ public final class ExtremeMobs {
             default -> kind.weight;
         };
     }
+    /** LH appends to the inherited biome pool underground. Merge repeated entries before absolute overrides. */
+    public static int naturalWeight(ExtremeKind kind,boolean underworld,boolean nether) {
+        int weight=spawnWeight(kind);
+        if(nether)return switch(kind) {
+            case EXCHANGER -> 5;
+            case ZOMBIE_GHAST -> 6;
+            default -> weight;
+        };
+        if(!underworld)return weight;
+        return switch(kind) {
+            case EXCHANGER -> weight+5;
+            case ZOMBIE_DOOR,MIRROR_SKELETON,SKELETON_FAST_ARROW,ZOMBIE_FLY_AWAY,ZOMBIE_CHAOS,
+                    ZOMBIE_INVISIBLE_LOOK_UP,PHASE_CREEPER,CHAOS_CREEPER,INVISIBLE_REVERSED_CREEPER,
+                    RUN_CREEPER,INVISIBLE_CREEPER,FLASH_CREEPER,ZOMBIE_GHAST,ZOMBIE_JUMP,ZOMBIE_KNOCKBACK,
+                    ZOMBIE_ELITE_LORD,SKELETON_ELITE_LORD,WITCH_LORD,DRAGON_ZOMBIE,RANDOM_ZOMBIE,RED_GHOUL,
+                    SKELETON_ZOMBIE,WITHER_CREEPER,ZOMBIE_IRON_BUCKET,ZOMBIE_PUMPKIN,ZOMBIE_SIEGE,
+                    SKELETON_BLAZE,MIRROR_ZOMBIE,ZOMBIE_CALLER -> weight*2;
+            default -> weight;
+        };
+    }
     /** Extend the reference candidate list without adding another scheduling pass or budget. */
     static void addExtraSpawnEntries(MiteExtensions.SpawnContext context,BlockPos position,List<R196MobSpawning.Entry> entries){
         RabidDogContent.addSpawnEntries(context,entries);
+        boolean underworld=MobAbilities.underground(context.level()),nether=context.level().dimension()==Level.NETHER;
         for(var kind:ExtremeKind.values()) {
             if(IteReferenceSpawns.referenceIdentity(kind))continue;
-            int weight=spawnWeight(kind);
-            if(weight>0&&MobAbilities.maySpawn(kind,context.level(),position))
-                entries.add(new R196MobSpawning.Entry(type(kind),null,context.category(),weight,1,1,1,true));
+            int weight=naturalWeight(kind,underworld,nether);
+            if(weight<=0||!MobAbilities.maySpawn(kind,context.level(),position))continue;
+            // LH biome entries request one candidate, but most inherit EntityLiving's pack limit of four.
+            int pack=switch(kind) {
+                case EXCHANGER,MIRROR_SKELETON,MIRROR_ZOMBIE,ZOMBIE_DOOR,TIME_LORD -> 1;
+                case ZOMBIE_CALLER -> underworld?2:4;
+                default -> 4;
+            };
+            entries.add(new R196MobSpawning.Entry(type(kind),null,context.category(),weight,1,1,pack,true));
         }
     }
     public static boolean isBoss(Mob mob){return mob instanceof ExtremeMob e&&e.extremeKind().boss();}

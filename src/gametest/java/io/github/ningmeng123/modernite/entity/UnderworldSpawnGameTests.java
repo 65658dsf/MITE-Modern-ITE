@@ -83,7 +83,7 @@ public final class UnderworldSpawnGameTests {
     }
 
     @GameTest(template="gear_empty")
-    public static void underworldFrequencyBoostRunsAfterTheIteGraceVetoWithoutChangingItsIntervalOrSpeciesWeights(GameTestHelper h) {
+    public static void extremeUnderworldUsesOriginalDimensionRateAndHonorsGrace(GameTestHelper h) {
         try(var site=new SpawnBalanceGameTests.Site(h)) {
             ServerLevel underworld=site.level.getServer().getLevel(MiteWorldDimensions.UNDERWORLD);
             h.assertTrue(underworld!=null,"The real underworld is loaded for addon scheduling verification");
@@ -97,24 +97,23 @@ public final class UnderworldSpawnGameTests {
             var policy=MiteExtensions.policy();
             var settings=policy.hostileSpawningSettings(MiteConfig.monsterSpawningSettings());
             h.assertTrue(settings.value(Option.HOSTILE_INTERVAL_TICKS)==7D,
-                    "The addon still publishes the exact existing integer interval rather than rounding interval/1.2");
+                    "The addon still publishes the configured integer interval");
             for(boolean deep:List.of(true,false)) {
                 float raw=settings.probability(deep,(float)settings.value(Option.DIMENSION_CHANCE_MULTIPLIER),false);
                 float accepted=policy.hostilePassProbability(underworld,deep,raw);
-                close(h,accepted,deep?.025D:.0425D,"ITE retains its configured pre-boost probability");
-                close(h,R196SpawnRules.dimensionHostileProbability(accepted,R196MobSpawning.underworld(underworld)),
-                        deep?.03D:.051D,"Only the final underworld natural-pass probability gains twenty percent");
+                close(h,accepted,deep?.025D:.0425D,"ITE retains its configured pass probability");
+                close(h,R196MobSpawning.hostileProbability(underworld,deep,raw),
+                        deep?.025D:.0425D,"The standalone underworld bonus does not stack with Extreme LH");
                 for(var dimension:List.of(Level.OVERWORLD,Level.NETHER,Level.END)) {
                     var other=site.level.getServer().getLevel(dimension);
                     h.assertTrue(other!=null,"The ordinary control dimension is loaded: "+dimension.location());
-                    close(h,R196SpawnRules.dimensionHostileProbability(policy.hostilePassProbability(other,deep,raw),
-                            R196MobSpawning.underworld(other)),raw,"The same addon probability remains unchanged outside the underworld");
+                    close(h,R196MobSpawning.hostileProbability(other,deep,raw),raw,"The same addon probability remains unchanged outside the underworld");
                 }
             }
             site.date(1,1,false);
             for(boolean deep:List.of(true,false)) {
                 float veto=policy.hostilePassProbability(underworld,deep,1F);
-                h.assertTrue(veto==0F&&R196SpawnRules.dimensionHostileProbability(veto,true)==0F,
+                h.assertTrue(veto==0F&&R196MobSpawning.hostileProbability(underworld,deep,1F)==0F,
                         "The final dimension multiplier cannot revive a natural pass vetoed by the actual ITE grace policy");
             }
             h.assertTrue(IteConfig.effectiveSnapshot().equals(settingsBefore)

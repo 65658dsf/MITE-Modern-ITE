@@ -12,15 +12,15 @@ public final class ExtremeCalendar {
                 +Math.min(Integer.MAX_VALUE,Math.max(0L,day)));
         return (int)Math.min(Integer.MAX_VALUE,allowance*(deep?2L:1L));
     }
-    /** Editable ITE 2.0.28 defaults: scale the chunk term for blood dates, then add date growth. */
+    /** Extreme LH truncates the area term and the combined allowance before applying either multiplier. */
     public static int configuredCap(long day,int chunks,boolean blood,boolean deep,double bloodMultiplier,double growthPerDay,
                                     int chunkBase,int dayMinimum,int dayMaximum,double deepMultiplier) {
         if(chunks<=0)return 0;
-        double growth=Math.max(0L,day)*growthPerDay;
-        if(dayMaximum>0)growth=Math.min(growth,Math.max(dayMinimum,dayMaximum));
-        double base=Math.floor((double)chunkBase*chunks/256D*(blood?bloodMultiplier:1D));
-        double value=(base+Math.max(dayMinimum,growth))*(deep?deepMultiplier:1D);
-        return (int)Math.min(Integer.MAX_VALUE,Math.max(0D,Math.floor(value)));
+        double growth=Math.max(Math.max(0L,day),dayMinimum)*growthPerDay;
+        if(dayMaximum>0)growth=Math.min(growth,dayMaximum);
+        double allowance=Math.floor((long)chunkBase*chunks/128L+growth);
+        if(blood)allowance=Math.floor(allowance*bloodMultiplier);
+        return (int)Math.clamp(Math.floor(allowance*(deep?deepMultiplier:1D)),0D,Integer.MAX_VALUE);
     }
     public static int cap(long day,int chunks,boolean blood,boolean deep) {
         return cap(day,chunks,blood,deep,3D,1D);
@@ -30,11 +30,6 @@ public final class ExtremeCalendar {
     }
     public static int cap(long day,int chunks,boolean blood,boolean deep,double bloodMultiplier,double growthPerDay,
                           int chunkBase,int dayMinimum,int dayMaximum) {
-        if(chunks<=0)return 0;
-        double growth=Math.max(0L,day)*growthPerDay;
-        if(dayMaximum>0)growth=Math.min(growth,Math.max(dayMinimum,dayMaximum));
-        double base=(long)chunkBase*Math.max(0,chunks)/128+Math.max(dayMinimum,growth);
-        double value=base*(blood?bloodMultiplier:1D);
-        return (int)Math.min(Integer.MAX_VALUE,Math.max(0D,value));
+        return configuredCap(day,chunks,blood,deep,bloodMultiplier,growthPerDay,chunkBase,dayMinimum,dayMaximum,2D);
     }
 }

@@ -2,8 +2,8 @@ package io.github.ningmeng123.modernite.entity;
 
 /** Shared automatic-spawn unlocks use complete registry identities. @author NingMeng123 */
 public final class ExtremeSpawnProgression {
-    /** The first 64 complete days are reserved for base-game enemies. */
-    public static final int FIRST_ITE_DAY = 65;
+    /** Extreme LH leaves the opening date to each species. */
+    public static final int FIRST_ITE_DAY = 1;
 
     private ExtremeSpawnProgression() {}
 
@@ -12,7 +12,6 @@ public final class ExtremeSpawnProgression {
     }
 
     public static int firstDay(String id,int iteDay) {
-        if (id.equals("modern_ite:dragon_zombie")||id.equals("modern_ite:skeleton_elite_lord")) return Math.max(33,iteDay);
         if (id.startsWith("modern_ite:")) return Math.max(1,iteDay);
         return switch (id) {
             case "mite:bone_lord", "mite:ancient_bone_lord" -> 33;

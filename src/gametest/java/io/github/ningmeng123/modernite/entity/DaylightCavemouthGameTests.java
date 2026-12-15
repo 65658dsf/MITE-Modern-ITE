@@ -21,18 +21,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** ITE cannot bypass the shared daylight cave-mouth gate. @author NingMeng123 */
+/** Extreme LH uses the short outdoor probe for undead, including blood dates. @author NingMeng123 */
 @GameTestHolder("modern_ite")
 @PrefixGameTestTemplate(false)
 public final class DaylightCavemouthGameTests {
     private DaylightCavemouthGameTests() {}
 
     @GameTest(template="gear_empty",batch="daylight_cavemouth_ite")
-    public static void allIteIdentitiesRejectDaytimeCavemouthIncludingBloodDates(GameTestHelper h) {
+    public static void shelteredCavemouthKeepsSpeciesChecksIncludingBloodDates(GameTestHelper h) {
         try (Cave cave=new Cave(h)) {
             h.assertFalse(R196OutdoorChecks.surface(cave.level,cave.pos),"The candidate has an opaque roof above its own column");
             h.assertFalse(R196OutdoorChecks.outdoors(cave.level,cave.pos),"The eleven-block cave entrance is beyond the old short outdoor probe");
@@ -41,51 +40,41 @@ public final class DaylightCavemouthGameTests {
                 cave.night();
                 h.assertTrue(R196MobSpawning.naturalDaylightAllows(mob,cave.level),"Night retains the species' independent natural rules: "+kind);
                 cave.day();
-                h.assertFalse(R196MobSpawning.naturalDaylightAllows(mob,cave.level),"Every ITE identity shares the daytime surface-cave exclusion: "+kind);
-                h.assertFalse(R196MobSpawning.qualifiesWithEvent(mob,cave.level,MobSpawnType.NATURAL,true,true),"Actual modern qualification cannot bypass daylight: "+kind);
+                h.assertTrue(R196MobSpawning.naturalDaylightAllows(mob,cave.level),"A sheltered cave keeps the species' own light check: "+kind);
             }
             Mob dog=cave.mob(RabidDogContent.RABID_DOG.get());
-            h.assertFalse(R196MobSpawning.naturalDaylightAllows(dog,cave.level),"The separate Extra rabid-dog identity also obeys the cave-mouth exclusion");
+            h.assertTrue(R196MobSpawning.naturalDaylightAllows(dog,cave.level),"A sheltered rabid dog uses its own natural check");
         }
         h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="daylight_cavemouth_ite")
-    public static void iteNativeSuccessAndFinalJoinCannotBypassBloodDayCavemouth(GameTestHelper h) {
+    public static void bloodDayOutdoorUndeadCannotBypassDaylightAtFinalJoin(GameTestHelper h) {
         try (Cave cave=new Cave(h)) {
             cave.site.player(120);
-            for (var type:List.of(EntityType.GIANT,EntityType.GHAST,MiteMobs.type(MobKind.ANCIENT_BONE_LORD))) {
+            BlockPos open=cave.pos.offset(11,0,0);
+            h.assertTrue(R196OutdoorChecks.outdoors(cave.level,open),"This column opens directly to the sky");
+            for (var type:List.of(EntityType.ZOMBIE,ExtremeMobs.type(ExtremeKind.ZOMBIE_IRON_BUCKET),
+                    MiteMobs.type(MobKind.ANCIENT_BONE_LORD))) {
                 Mob mob=cave.mob(type);
-                // Ghasts intentionally have a blood-night-only rule. First prove this is a
-                // real eligible native override, then change only the time before admission.
+                mob.moveTo(open.getX()+.5,open.getY(),open.getZ()+.5,0,0);
                 cave.night();
-                var nativeEvent=new MobSpawnEvent.PositionCheck(mob,cave.level,MobSpawnType.NATURAL,null);
-                IteReferenceSpawns.nativeQualification(nativeEvent);
-                h.assertTrue(nativeEvent.getResult()==MobSpawnEvent.PositionCheck.Result.SUCCEED,"The original ITE native override is active: "+type);
+                h.assertTrue(R196MobSpawning.naturalDaylightAllows(mob,cave.level),"Night permits outdoor undead");
                 cave.day();
-                if (type!=EntityType.GHAST) {
-                    var daylightEvent=new MobSpawnEvent.PositionCheck(mob,cave.level,MobSpawnType.NATURAL,null);
-                    IteReferenceSpawns.nativeQualification(daylightEvent);
-                    h.assertTrue(daylightEvent.getResult()==MobSpawnEvent.PositionCheck.Result.SUCCEED,"Native blood-date success alone still does not establish daylight admission: "+type);
-                }
-                h.assertFalse(R196MobSpawning.qualifiesWithEvent(mob,cave.level,MobSpawnType.NATURAL,true,false),"A successful native override cannot bypass the shared daylight qualification: "+type);
-                h.assertTrue(R196MobSpawning.finalizeNaturalMonster(cave.level,mob,null,8).monsters()==0&&!mob.isAddedToLevel(),"The final natural transaction cannot insert a blood-day cave-mouth candidate: "+type);
-
+                h.assertFalse(R196MobSpawning.naturalDaylightAllows(mob,cave.level),"Outdoor undead are blocked on a blood day");
+                h.assertTrue(R196MobSpawning.finalizeNaturalMonster(cave.level,mob,null,8).monsters()==0&&!mob.isAddedToLevel(),
+                        "Finalization cannot bypass daylight");
                 Mob direct=cave.mob(type);
+                direct.moveTo(mob.position());
                 ((MobSpawnTypeAccessor)direct).mite$setSpawnType(MobSpawnType.NATURAL);
                 var join=new EntityJoinLevelEvent(direct,cave.level,false);
                 NeoForge.EVENT_BUS.post(join);
-                h.assertTrue(join.isCanceled(),"Direct natural joins cannot bypass the same daytime exclusion: "+type);
-                h.assertTrue(SpawnPopulation.localCount(cave.level,direct.getBoundingBox().inflate(2))==0,"A rejected natural join releases the ITE pending reservation: "+type);
+                h.assertTrue(join.isCanceled(),"Direct natural joins still check outdoor undead");
+                h.assertTrue(SpawnPopulation.localCount(cave.level,direct.getBoundingBox().inflate(2))==0,"Rejection leaves no pending reservation");
             }
-            for (var kind:List.of(ExtremeKind.ZOMBIE_IRON_BUCKET,ExtremeKind.RUN_CREEPER,ExtremeKind.ZOMBIE_LORD,ExtremeKind.WANDERING_WITCH,ExtremeKind.ANNIHILATION_SKELETON)) {
-                Mob direct=cave.mob(ExtremeMobs.type(kind));
-                ((MobSpawnTypeAccessor)direct).mite$setSpawnType(MobSpawnType.NATURAL);
-                var join=new EntityJoinLevelEvent(direct,cave.level,false);
-                NeoForge.EVENT_BUS.post(join);
-                h.assertTrue(join.isCanceled(),"The shared final-join gate covers Extra and old ITE identities: "+kind);
-                h.assertTrue(SpawnPopulation.localCount(cave.level,direct.getBoundingBox().inflate(2))==0,"Failed Extra admissions leave no pending population: "+kind);
-            }
+            Mob creeper=cave.mob(ExtremeMobs.type(ExtremeKind.RUN_CREEPER));
+            creeper.moveTo(open.getX()+.5,open.getY(),open.getZ()+.5,0,0);
+            h.assertTrue(R196MobSpawning.naturalDaylightAllows(creeper,cave.level),"Living monsters use the normal light roll outdoors");
         }
         h.succeed();
     }
@@ -99,7 +88,7 @@ public final class DaylightCavemouthGameTests {
             EventHooks.finalizeMobSpawn(existing,cave.level,cave.level.getCurrentDifficultyAt(cave.pos),MobSpawnType.NATURAL,null);
             h.assertTrue(!existing.isSpawnCancelled()&&cave.level.addFreshEntity(existing),"An unlocked night-time natural becomes an admitted inhabitant");
             cave.day();
-            h.assertFalse(R196MobSpawning.naturalDaylightAllows(existing,cave.level),"The same habitat is excluded for fresh daytime naturals");
+            h.assertTrue(R196MobSpawning.naturalDaylightAllows(existing,cave.level),"The roof still protects this cell by day");
             var transfer=new EntityJoinLevelEvent(existing,cave.level,false);
             NeoForge.EVENT_BUS.post(transfer);
             h.assertFalse(transfer.isCanceled(),"An existing admitted natural survives a later daytime transfer or rejoin");

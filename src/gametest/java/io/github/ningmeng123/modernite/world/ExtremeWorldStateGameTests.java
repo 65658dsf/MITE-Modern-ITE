@@ -29,21 +29,23 @@ public final class ExtremeWorldStateGameTests {
 
     @GameTest(template="gear_empty",batch="spawn_balance")
     public static void openingPeaceEndsExactlyAtFirstNightAndSurvivesSaving(GameTestHelper h) {
-        var state=new ExtremeWorldState.State();
-        state.observe(12_999L,1);
-        h.assertFalse(state.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
-                "First-day daylight still belongs to the opening protection");
-        state.observe(13_000L,1);
-        var saved=state.save(new CompoundTag(),h.getLevel().registryAccess());
-        h.assertTrue(saved.getBoolean("grace_ended"),"Opening protection ends exactly at tick 13000 on the first night");
-        var loaded=ExtremeWorldState.State.load(saved,h.getLevel().registryAccess());
-        loaded.observe(0,1);
-        h.assertTrue(loaded.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
-                "Disk round trip and time rewind cannot reopen protection");
-        var migrated=new ExtremeWorldState.State();migrated.observe(0,33);
-        h.assertTrue(migrated.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
-                "Existing worlds with historical progress do not gain a new opening period");
-        h.succeed();
+        try (var protection = new OpeningProtection()) {
+            var state=new ExtremeWorldState.State();
+            state.observe(12_999L,1);
+            h.assertFalse(state.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
+                    "First-day daylight still belongs to the opening protection");
+            state.observe(13_000L,1);
+            var saved=state.save(new CompoundTag(),h.getLevel().registryAccess());
+            h.assertTrue(saved.getBoolean("grace_ended"),"Opening protection ends exactly at tick 13000 on the first night");
+            var loaded=ExtremeWorldState.State.load(saved,h.getLevel().registryAccess());
+            loaded.observe(0,1);
+            h.assertTrue(loaded.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
+                    "Disk round trip and time rewind cannot reopen protection");
+            var migrated=new ExtremeWorldState.State();migrated.observe(0,33);
+            h.assertTrue(migrated.save(new CompoundTag(),h.getLevel().registryAccess()).getBoolean("grace_ended"),
+                    "Existing worlds with historical progress do not gain a new opening period");
+            h.succeed();
+        }
     }
 
     @GameTest(template="gear_empty",batch="spawn_balance")
@@ -92,26 +94,28 @@ public final class ExtremeWorldStateGameTests {
 
     @GameTest(template="gear_empty",batch="spawn_balance")
     public static void openingPeaceUsesTheOverworldAcrossEveryLoadedDimension(GameTestHelper h) {
-        var level=h.getLevel().getServer().overworld();var history=BloodMoonInvasionData.get(level);
-        long time=level.getDayTime(),highest=history.highestDay();boolean dirty=history.isDirty();
-        boolean grace=ExtremeWorldState.graceEnded(level);
-        try {
-            level.setDayTime(12_999L);history.restoreProgress(1);ExtremeWorldState.restoreGraceEnded(level,false);
-            for(var other:level.getServer().getAllLevels())
-                h.assertTrue(ExtremeWorldState.graceActive(other),"Every loaded dimension shares the same opening protection: "+other.dimension().location());
-            h.assertFalse(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
-                    "Automatic zombie spawning is still blocked at tick 12999");
-            level.setDayTime(13_000L);
-            h.assertTrue(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
-                    "Automatic zombie spawning is allowed at first nightfall");
-            level.setDayTime(0);history.restoreProgress(1);
-            for(var other:level.getServer().getAllLevels())
-                h.assertFalse(ExtremeWorldState.graceActive(other),"No dimension reopens protection after a rewind: "+other.dimension().location());
-        } finally {
-            level.setDayTime(time);history.restoreProgress(highest);history.setDirty(dirty);
-            ExtremeWorldState.restoreGraceEnded(level,grace);
+        try (var protection = new OpeningProtection()) {
+            var level=h.getLevel().getServer().overworld();var history=BloodMoonInvasionData.get(level);
+            long time=level.getDayTime(),highest=history.highestDay();boolean dirty=history.isDirty();
+            boolean grace=ExtremeWorldState.graceEnded(level);
+            try {
+                level.setDayTime(12_999L);history.restoreProgress(1);ExtremeWorldState.restoreGraceEnded(level,false);
+                for(var other:level.getServer().getAllLevels())
+                    h.assertTrue(ExtremeWorldState.graceActive(other),"Every loaded dimension shares the same opening protection: "+other.dimension().location());
+                h.assertFalse(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                        "Automatic zombie spawning is still blocked at tick 12999");
+                level.setDayTime(13_000L);
+                h.assertTrue(SpawnPopulation.automaticAllowed(level, EntityType.ZOMBIE),
+                        "Automatic zombie spawning is allowed at first nightfall");
+                level.setDayTime(0);history.restoreProgress(1);
+                for(var other:level.getServer().getAllLevels())
+                    h.assertFalse(ExtremeWorldState.graceActive(other),"No dimension reopens protection after a rewind: "+other.dimension().location());
+            } finally {
+                level.setDayTime(time);history.restoreProgress(highest);history.setDirty(dirty);
+                ExtremeWorldState.restoreGraceEnded(level,grace);
+            }
+            h.succeed();
         }
-        h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="spawn_balance")
@@ -204,46 +208,48 @@ public final class ExtremeWorldStateGameTests {
 
     @GameTest(template="gear_empty",batch="spawn_balance")
     public static void blockedStructureInhabitantsSurviveSavingAndReplayExactlyOnce(GameTestHelper h) {
-        var level=h.getLevel().getServer().overworld();var history=BloodMoonInvasionData.get(level);
-        long time=level.getDayTime(),highest=history.highestDay();boolean dirty=history.isDirty();
-        boolean grace=ExtremeWorldState.graceEnded(level);
-        var originalQueue=DeferredStructureSpawns.get(level);
-        CompoundTag originalTag=originalQueue.save(new CompoundTag(),level.registryAccess());boolean queueDirty=originalQueue.isDirty();
-        Mob guardian=EntityType.ELDER_GUARDIAN.create(level),natural=EntityType.ZOMBIE.create(level);Entity replayed=null;
-        try {
-            level.setDayTime(1000);history.restoreProgress(1);ExtremeWorldState.restoreGraceEnded(level,false);
-            guardian.moveTo(h.absolutePos(new BlockPos(0,2,0)).getCenter());guardian.setNoAi(true);
-            natural.moveTo(guardian.position());
-            EventHooks.finalizeMobSpawn(guardian,level,level.getCurrentDifficultyAt(guardian.blockPosition()),MobSpawnType.STRUCTURE,null);
-            EventHooks.finalizeMobSpawn(natural,level,level.getCurrentDifficultyAt(natural.blockPosition()),MobSpawnType.NATURAL,null);
-            h.assertTrue(guardian.isSpawnCancelled()&&!guardian.isAddedToLevel(),"A one-time structure hostile remains absent during opening peace");
-            DeferredStructureSpawns.defer(guardian,true);
-            CompoundTag snapshot=DeferredStructureSpawns.get(level).save(new CompoundTag(),level.registryAccess());
-            long guardianEntries=snapshot.getList("spawns",Tag.TAG_COMPOUND).stream().map(tag->((CompoundTag)tag).getCompound("entity"))
-                    .filter(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(guardian.getUUID())).count();
-            h.assertTrue(guardianEntries==1,"Repeated structure cancellation stores one original UUID");
-            h.assertTrue(snapshot.getList("spawns",Tag.TAG_COMPOUND).stream().map(tag->((CompoundTag)tag).getCompound("entity"))
-                    .noneMatch(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(natural.getUUID())),"Recurring natural candidates do not enter the saved structure queue");
-            var loaded=DeferredStructureSpawns.load(snapshot,level.registryAccess());
-            level.getDataStorage().set("modern_ite_deferred_structure_spawns",loaded);
-            DeferredStructureSpawns.replay(level);
-            h.assertTrue(level.getEntity(guardian.getUUID())==null,"Loading the saved queue does not replay before opening peace ends");
-            level.setDayTime(13_000);
-            h.assertTrue(level.hasChunkAt(guardian.blockPosition()),"The structure's chunk is actually loaded for replay");
-            DeferredStructureSpawns.replay(level);replayed=level.getEntity(guardian.getUUID());
-            h.assertTrue(replayed!=null&&replayed.getType()==EntityType.ELDER_GUARDIAN,"The saved structure guardian rejoins with its original identity and UUID");
-            DeferredStructureSpawns.replay(level);
-            h.assertTrue(level.getEntity(guardian.getUUID())==replayed,"A second replay does not duplicate the structure inhabitant");
-            h.assertTrue(loaded.save(new CompoundTag(),level.registryAccess()).getList("spawns",Tag.TAG_COMPOUND).stream()
-                    .map(tag->((CompoundTag)tag).getCompound("entity"))
-                    .noneMatch(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(guardian.getUUID())),"Successful replay consumes the saved queue entry");
-        } finally {
-            guardian.discard();natural.discard();if(replayed!=null)replayed.discard();SpawnPopulation.clearReservations(level);
-            var restoredQueue=DeferredStructureSpawns.load(originalTag,level.registryAccess());restoredQueue.setDirty(queueDirty);
-            level.getDataStorage().set("modern_ite_deferred_structure_spawns",restoredQueue);
-            level.setDayTime(time);history.restoreProgress(highest);history.setDirty(dirty);ExtremeWorldState.restoreGraceEnded(level,grace);
+        try (var protection = new OpeningProtection()) {
+            var level=h.getLevel().getServer().overworld();var history=BloodMoonInvasionData.get(level);
+            long time=level.getDayTime(),highest=history.highestDay();boolean dirty=history.isDirty();
+            boolean grace=ExtremeWorldState.graceEnded(level);
+            var originalQueue=DeferredStructureSpawns.get(level);
+            CompoundTag originalTag=originalQueue.save(new CompoundTag(),level.registryAccess());boolean queueDirty=originalQueue.isDirty();
+            Mob guardian=EntityType.ELDER_GUARDIAN.create(level),natural=EntityType.ZOMBIE.create(level);Entity replayed=null;
+            try {
+                level.setDayTime(1000);history.restoreProgress(1);ExtremeWorldState.restoreGraceEnded(level,false);
+                guardian.moveTo(h.absolutePos(new BlockPos(0,2,0)).getCenter());guardian.setNoAi(true);
+                natural.moveTo(guardian.position());
+                EventHooks.finalizeMobSpawn(guardian,level,level.getCurrentDifficultyAt(guardian.blockPosition()),MobSpawnType.STRUCTURE,null);
+                EventHooks.finalizeMobSpawn(natural,level,level.getCurrentDifficultyAt(natural.blockPosition()),MobSpawnType.NATURAL,null);
+                h.assertTrue(guardian.isSpawnCancelled()&&!guardian.isAddedToLevel(),"A one-time structure hostile remains absent during opening peace");
+                DeferredStructureSpawns.defer(guardian,true);
+                CompoundTag snapshot=DeferredStructureSpawns.get(level).save(new CompoundTag(),level.registryAccess());
+                long guardianEntries=snapshot.getList("spawns",Tag.TAG_COMPOUND).stream().map(tag->((CompoundTag)tag).getCompound("entity"))
+                        .filter(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(guardian.getUUID())).count();
+                h.assertTrue(guardianEntries==1,"Repeated structure cancellation stores one original UUID");
+                h.assertTrue(snapshot.getList("spawns",Tag.TAG_COMPOUND).stream().map(tag->((CompoundTag)tag).getCompound("entity"))
+                        .noneMatch(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(natural.getUUID())),"Recurring natural candidates do not enter the saved structure queue");
+                var loaded=DeferredStructureSpawns.load(snapshot,level.registryAccess());
+                level.getDataStorage().set("modern_ite_deferred_structure_spawns",loaded);
+                DeferredStructureSpawns.replay(level);
+                h.assertTrue(level.getEntity(guardian.getUUID())==null,"Loading the saved queue does not replay before opening peace ends");
+                level.setDayTime(13_000);
+                h.assertTrue(level.hasChunkAt(guardian.blockPosition()),"The structure's chunk is actually loaded for replay");
+                DeferredStructureSpawns.replay(level);replayed=level.getEntity(guardian.getUUID());
+                h.assertTrue(replayed!=null&&replayed.getType()==EntityType.ELDER_GUARDIAN,"The saved structure guardian rejoins with its original identity and UUID");
+                DeferredStructureSpawns.replay(level);
+                h.assertTrue(level.getEntity(guardian.getUUID())==replayed,"A second replay does not duplicate the structure inhabitant");
+                h.assertTrue(loaded.save(new CompoundTag(),level.registryAccess()).getList("spawns",Tag.TAG_COMPOUND).stream()
+                        .map(tag->((CompoundTag)tag).getCompound("entity"))
+                        .noneMatch(tag->tag.hasUUID("UUID")&&tag.getUUID("UUID").equals(guardian.getUUID())),"Successful replay consumes the saved queue entry");
+            } finally {
+                guardian.discard();natural.discard();if(replayed!=null)replayed.discard();SpawnPopulation.clearReservations(level);
+                var restoredQueue=DeferredStructureSpawns.load(originalTag,level.registryAccess());restoredQueue.setDirty(queueDirty);
+                level.getDataStorage().set("modern_ite_deferred_structure_spawns",restoredQueue);
+                level.setDayTime(time);history.restoreProgress(highest);history.setDirty(dirty);ExtremeWorldState.restoreGraceEnded(level,grace);
+            }
+            h.succeed();
         }
-        h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="spawn_balance")
@@ -282,5 +288,14 @@ public final class ExtremeWorldStateGameTests {
             level.setDayTimePerTick(rate);level.setDayTimeFraction(fraction);SpawnPopulation.clearReservations(level);
         }
         h.succeed();
+    }
+    private static final class OpeningProtection implements AutoCloseable {
+        private final int previous = IteConfig.integer("hostile_spawn_grace_ticks");
+        OpeningProtection() { apply(13000); }
+        @Override public void close() { apply(previous); }
+        private void apply(int ticks) {
+            IteConfig.setting("hostile_spawn_grace_ticks").set(ticks);
+            IteConfig.refresh();
+        }
     }
 }

@@ -104,7 +104,8 @@ final class IteConfigSearch {
     private static List<Integer> nativeSpawnWeights(EntityType<?> type) {
         if (type == RabidDogContent.RABID_DOG.get()) return List.of(5);
         for (var kind : ExtremeKind.values())
-            if (ExtremeMobs.type(kind) == type) return List.of(ExtremeMobs.spawnWeight(kind));
+            if (ExtremeMobs.type(kind) == type) return java.util.stream.Stream.of(ExtremeMobs.spawnWeight(kind),
+                    ExtremeMobs.naturalWeight(kind,true,false),ExtremeMobs.naturalWeight(kind,false,true)).distinct().sorted().toList();
         return List.of();
     }
 }

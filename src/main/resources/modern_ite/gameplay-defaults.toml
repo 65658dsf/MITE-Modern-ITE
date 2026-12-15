@@ -31,8 +31,8 @@
 		nether_debuff_time = 72000
 
 	[GameMechanics.MobSpawning]
-		hostile_spawn_grace_ticks = 13000
-		extreme_mob_spawn_limit_day = 3
+		hostile_spawn_grace_ticks = 0
+		extreme_mob_spawn_limit_day = 1
 		zombie_door_spawn_limit_day = 1
 		miner_zombie_spawn_limit_day = 33
 		zombie_chaos_spawn_limit_day = 1
@@ -44,7 +44,7 @@
 		zombie_pumpkin_spawn_limit_day = 1
 		zombie_iron_bucket_spawn_limit_day = 1
 		zombie_siege_spawn_limit_day = 1
-		dragon_zombie_spawn_limit_day = 33
+		dragon_zombie_spawn_limit_day = 1
 		random_zombie_spawn_limit_day = 1
 		fishing_rod_zombie_spawn_limit_day = 1
 		mirror_zombie_spawn_limit_day = 33
@@ -60,7 +60,7 @@
 		skeleton_floating_spawn_limit_day = 1
 		skeleton_blaze_spawn_limit_day = 33
 		wither_skeleton_arrow_spawn_limit_day = 1
-		skeleton_elite_lord_spawn_limit_day = 33
+		skeleton_elite_lord_spawn_limit_day = 1
 		skeleton_zombie_spawn_limit_day = 1
 		run_creeper_spawn_limit_day = 1
 		phase_creeper_spawn_limit_day = 1
@@ -81,7 +81,7 @@
 		ghast_spawn_limit_day = 128
 		annihilation_skeleton_spawn_in_light = false
 		wandering_witch_spawn_chance_overworld = 33
-		bat_rider_delay_days = 48
+		bat_rider_delay_days = 0
 		wandering_witch_spawn_limit_day_overworld = 65
 		wandering_witch_spawn_limit_day_other = 65
 		wandering_witch_spawn_chance_underworld = 50
@@ -91,27 +91,27 @@
 		annihilation_skeleton_spawn_frequency = 1
 		wandering_witch_spawn_frequency = 1
 		blood_moon_max_hostile_fraction = 3.0
-		ancient_bone_lord_spawn_limit_day = 33
+		ancient_bone_lord_spawn_limit_day = 192
 		mob_max_spawn_count_increase_per_day = 1.0
-		mob_max_spawn_count_chunk_base = 25
+		mob_max_spawn_count_chunk_base = 50
 		mob_max_spawn_count_day_minimum = 100
 		mob_max_spawn_count_day_maximum = 0
 		deep_hostile_cap_multiplier = 2.0
-		natural_local_hostile_limit = 5
+		natural_local_hostile_limit = 8
 		full_moon_natural_local_hostile_limit = 10
 		blood_moon_natural_local_hostile_limit = 12
 		local_hostile_limit = 32
 		blood_moon_local_hostile_limit = 48
 		hostile_spawn_groups = 3
-		blood_moon_hostile_spawn_groups = 4
+		blood_moon_hostile_spawn_groups = 6
 		hostile_spawn_attempts = 4
-		hostile_spawn_interval_ticks = 5
+		hostile_spawn_interval_ticks = 1
 		deep_spawn_chance_percent = 10.0
 		surface_spawn_chance_percent = 17.0
 		blood_moon_spawn_chance_multiplier = 1.0
 		other_dimension_spawn_chance_multiplier = 0.25
 		natural_spawn_rates = []
-		natural_spawn_weights = ["modern_ite:dragon_zombie=1", "modern_ite:skeleton_elite_lord=1", "modern_ite:skeleton_zombie=10"]
+		natural_spawn_weights = []
 
 [Item]
 	quartz_max_exp_level = 55

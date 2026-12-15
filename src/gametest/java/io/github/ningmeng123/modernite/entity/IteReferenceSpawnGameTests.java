@@ -42,6 +42,9 @@ public final class IteReferenceSpawnGameTests {
                 if(level.dimension()==Level.OVERWORLD) {
                     h.assertTrue(originalEntries(entries)==6,"The six old ITE additions survive alongside the unlocked Extra candidates");
                     assertEntry(h,entries,EntityType.GIANT,10,1,1,4);
+                    assertEntry(h,entries,EntityType.ZOMBIFIED_PIGLIN,2,1,1,4);
+                    assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_IRON_BUCKET),20,1,1,4);
+                    assertEntry(h,entries,ExtremeMobs.type(EXCHANGER),7,1,1,1);
                     assertEntry(h,entries,EntityType.GHAST,10,1,1,1);
                     assertEntry(h,entries,MiteMobs.type(MobKind.ANCIENT_BONE_LORD),10,1,1,1);
                     assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_LORD),2,1,1,1);
@@ -50,10 +53,16 @@ public final class IteReferenceSpawnGameTests {
                     for(var kind:List.of(ZOMBIE_LORD,ANNIHILATION_SKELETON,WANDERING_WITCH))
                         h.assertTrue(entries.stream().filter(entry->entry.type()==ExtremeMobs.type(kind)).count()==2,"Both constructor additions survive: "+kind);
                     assertEntry(h,entries,MiteMobs.type(MobKind.HELLHOUND),15,1,2,8);
+                    assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_IRON_BUCKET),40,1,1,4);
+                    assertEntry(h,entries,ExtremeMobs.type(EXCHANGER),12,1,1,1);
+                    assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_CALLER),2,1,1,2);
+                    assertEntry(h,entries,ExtremeMobs.type(SKELETON_FLOATING),3,1,1,4);
                 }else if(level.dimension()==Level.NETHER) {
                     h.assertTrue(originalEntries(entries)==5,"The Nether pool includes all four reference identities and a hellhound entry");
                     var hellhound=MiteMobs.type(MobKind.HELLHOUND);
                     assertEntry(h,entries,hellhound,20,1,2,8);
+                    assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_GHAST),6,1,1,4);
+                    assertEntry(h,entries,ExtremeMobs.type(EXCHANGER),5,1,1,1);
                     assertEntry(h,entries,ExtremeMobs.type(ZOMBIE_LORD),2,1,1,1);
                     assertEntry(h,entries,ExtremeMobs.type(WANDERING_WITCH),1,1,1,1);
                     var hostEntry=entries.stream().filter(entry->entry.type()==hellhound).findFirst().orElseThrow();

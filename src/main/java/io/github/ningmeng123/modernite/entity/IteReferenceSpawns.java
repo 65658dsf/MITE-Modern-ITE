@@ -49,7 +49,7 @@ public final class IteReferenceSpawns {
         int day=MobAbilities.day(level);
         if(day<IteConfig.extremeMobFirstDay(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(),over))return false;
         if(type==MiteMobs.type(MobKind.BONE_LORD))return day>=33;
-        if(type==MiteMobs.type(MobKind.ANCIENT_BONE_LORD))return day>=IteConfig.integer("ancient_bone_lord_spawn_limit_day");
+        if(type==MiteMobs.type(MobKind.ANCIENT_BONE_LORD))return !over||day>=IteConfig.integer("ancient_bone_lord_spawn_limit_day");
         if(type==EntityType.GHAST)return !over||day>=IteConfig.integer("ghast_spawn_limit_day");
         return true;
     }
@@ -68,7 +68,7 @@ public final class IteReferenceSpawns {
         if(id.getNamespace().equals(ModernIte.MOD_ID)) {
             if(type==ExtremeMobs.type(ZOMBIE_LORD)||type==ExtremeMobs.type(ANNIHILATION_SKELETON)
                     ||type==ExtremeMobs.type(WANDERING_WITCH))return over||under||nether;
-            if(type==ExtremeMobs.type(ZOMBIE_PIGMAN_LORD))return nether;
+            if(type==ExtremeMobs.type(ZOMBIE_PIGMAN_LORD))return nether||over||under;
             if(type==RabidDogContent.RABID_DOG.get())return RabidDogContent.maySpawn(level);
             for(var kind:ExtremeKind.values())if(type==ExtremeMobs.type(kind))return MobAbilities.customNaturalAllowed(kind,level);
             return false;
@@ -122,6 +122,8 @@ public final class IteReferenceSpawns {
             return;
         }
         if(biome==9||biome==14||biome==15||surface.unwrapKey().map(key->key.location().getPath().equals("mushroom_fields")).orElse(false))return;
+        // LH adds pigmen to the superclass list before the Underworld applies its own additions.
+        add(entries,EntityType.ZOMBIFIED_PIGLIN,"tn",2,1,1,4);
         add(entries,EntityType.GIANT,"tk",10,1,1,4);
         add(entries,EntityType.GHAST,"tj",10,1,1,1);
         add(entries,MiteMobs.type(MobKind.ANCIENT_BONE_LORD),MobKind.ANCIENT_BONE_LORD.sourceClass(),10,1,1,1);

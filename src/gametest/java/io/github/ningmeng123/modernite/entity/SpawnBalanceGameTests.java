@@ -104,7 +104,7 @@ public final class SpawnBalanceGameTests {
                     int first=switch(id) {
                         case "modern_ite:witch_lord" -> 96;
                         case "modern_ite:undying_zombie_emperor" -> 128;
-                        case "mite:ancient_bone_lord" -> 192;
+                        case "mite:ancient_bone_lord" -> level.dimension()==net.minecraft.world.level.Level.OVERWORLD?192:1;
                         default -> id.startsWith("modern_ite:")?65:33;
                     };
                     h.assertTrue(SpawnPopulation.automaticAllowed(level,type)==(day>=first),"Per-namespace gate at day "+day+": "+id+" in "+level.dimension().location());
@@ -189,6 +189,15 @@ public final class SpawnBalanceGameTests {
             var context=new MiteExtensions.SpawnContext(site.level,R196SpawnRules.Category.MONSTER,false);
             for(long day:new long[]{31,32,33}) {
                 site.date(day,33,true);
+                for(boolean dark:List.of(true,false)) {
+                    int range=day==32?(dark?12:32):(dark?8:24);
+                    for(int distance:new int[]{range-1,range}) {
+                        int squared=distance*distance;
+                        boolean allowed=MiteExtensions.policy().spawnDistance(context,BlockPos.containing(site.origin),squared,10000,dark,
+                                R196SpawnRules.distanceAllows(squared,10000,dark));
+                        h.assertTrue(allowed==(distance==range),"LH player distance boundary, day "+day+" dark="+dark+" distance="+distance);
+                    }
+                }
                 h.assertTrue(MiteExtensions.policy().spawnDistance(context,BlockPos.containing(site.origin),23*23,10000,true,true),"The source distance result remains authoritative for a dark candidate");
                 h.assertFalse(MiteExtensions.policy().spawnDistance(context,BlockPos.containing(site.origin),23*23,10000,true,false),"A failed ordinary source distance result is not overridden on a blood date");
                 h.assertTrue(MiteExtensions.policy().spawnDistance(context,BlockPos.containing(site.origin),24*24,10000,true,R196SpawnRules.distanceAllows(24*24,10000,true)),"A candidate at exactly 24 blocks is accepted by the distance rule");
@@ -289,11 +298,12 @@ public final class SpawnBalanceGameTests {
         final List<EmbeddedChannel> channels=new ArrayList<>();
         Site(GameTestHelper h) {
             legacyDates=new IteReferenceSpawnGameTests.Settings();
+            legacyDates.set("hostile_spawn_grace_ticks",13000);
             legacyDates.set("extreme_mob_spawn_limit_day",65);
             legacyDates.set("ancient_bone_lord_spawn_limit_day",192);
             // These admission tests assert the historical reference profile; user factory defaults are verified separately.
             java.util.Map.<String,Object>ofEntries(
-                    java.util.Map.entry("blood_moon_max_hostile_fraction",2D),java.util.Map.entry("mob_max_spawn_count_chunk_base",50),
+                    java.util.Map.entry("blood_moon_max_hostile_fraction",2D),java.util.Map.entry("mob_max_spawn_count_chunk_base",25),
                     java.util.Map.entry("mob_max_spawn_count_day_minimum",0),java.util.Map.entry("mob_max_spawn_count_day_maximum",0),
                     java.util.Map.entry("mob_max_spawn_count_increase_per_day",1D),java.util.Map.entry("deep_hostile_cap_multiplier",2D),
                     java.util.Map.entry("natural_local_hostile_limit",8),java.util.Map.entry("full_moon_natural_local_hostile_limit",10),

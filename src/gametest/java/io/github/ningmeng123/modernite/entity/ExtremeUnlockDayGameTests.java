@@ -204,6 +204,7 @@ public final class ExtremeUnlockDayGameTests {
                 h.assertFalse(f.site.level.addFreshEntity(f.mob(ZOMBIE_IRON_BUCKET,pos)),"A direct unadmitted join cannot bypass the unlock date");
                 f.site.date(33,33,true);f.site.level.setDayTime(32*24_000L+18_000L);f.site.level.updateSkyBrightness();
                 Mob after=f.mob(ZOMBIE_IRON_BUCKET,pos);
+                after.getRandom().setSeed(0L);
                 h.assertTrue(R196MobSpawning.qualifiesWithEvent(after,f.site.level,MobSpawnType.NATURAL,true,true),"A real supported dark candidate qualifies on the configured day, including dates before 65");
                 EventHooks.finalizeMobSpawn(after,f.site.level,f.site.level.getCurrentDifficultyAt(pos),MobSpawnType.NATURAL,null);
                 h.assertFalse(after.isSpawnCancelled(),"The real natural-finalize event accepts the configured day");

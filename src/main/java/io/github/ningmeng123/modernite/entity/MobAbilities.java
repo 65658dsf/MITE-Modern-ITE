@@ -74,7 +74,6 @@ public final class MobAbilities {
         return switch(k) {
             case SKELETON_FLOATING,DARK_IRON_GOLEM,SKELETON_KNOCKBACK,SKELETON_LIGHTNING -> under;
             case WITHER_SKELETON_ARROW -> false;
-            case BLACK_INFERNAL_CREEPER -> over;
             case ZOMBIE_PIGMAN_LORD -> under||io.github.ningmeng123.mite.rules.LunarCalendar.state(l.getDayTime(),true).bloodPeriod();
             default -> true;
         };
@@ -91,8 +90,10 @@ public final class MobAbilities {
         if(k==ANNIHILATION_SKELETON&&server.dimension()==Level.OVERWORLD
                 &&(mob.getRandom().nextInt(4)!=0||server.getNearestPlayer(mob,24)!=null))return false;
         boolean spawnInLight=k==ANNIHILATION_SKELETON&&server.dimension()==Level.OVERWORLD&&IteConfig.bool("GameMechanics.MobSpawning.annihilation_skeleton_spawn_in_light");
-        return (reason!=MobSpawnType.NATURAL||server.dimension()!=Level.OVERWORLD||spawnInLight||level.getBrightness(LightLayer.BLOCK,mob.blockPosition())==0)
-                &&(spawnInLight||level.getMaxLocalRawBrightness(mob.blockPosition())<=7)&&level.getBlockState(mob.blockPosition()).getFluidState().isEmpty();
+        if(!level.getFluidState(mob.blockPosition()).isEmpty())return false;
+        if(reason==MobSpawnType.NATURAL && level instanceof ServerLevelAccessor access)
+            return spawnInLight || io.github.ningmeng123.mite.worldgen.R196SpawnQualification.mobLight(mob,access,false);
+        return spawnInLight || level.getMaxLocalRawBrightness(mob.blockPosition())<=7;
     }
     private static void stat(Mob mob,Holder<net.minecraft.world.entity.ai.attributes.Attribute> key,double value){var a=mob.getAttribute(key);if(a!=null)a.setBaseValue(value);}
     private static final String FIXED_ATTACK_REVISION="modern_ite:fixed_attack_revision";

@@ -265,7 +265,7 @@ public final class IteSpawnConfigGameTests {
     }
 
     @GameTest(template="gear_empty", batch="ite_natural_spawn_config")
-    public static void pigmanAndLordKeepIndependentCandidateWeightsWithoutNaturalReplacement(GameTestHelper h) {
+    public static void pigmanGroupsRollForLordsBeforePlacementAndKeepIndependentWeightControls(GameTestHelper h) {
         try (Settings settings = new Settings(h)) {
             settings.player();
             h.assertTrue(!R196MobSpawning.eligibleChunks(h.getLevel(), true).isEmpty(),
@@ -278,7 +278,16 @@ public final class IteSpawnConfigGameTests {
             var lordEntry=MiteExtensions.policy().spawnPool(netherContext,settings.position,List.of(parentEntry)).stream()
                     .filter(entry->entry.type()==ExtremeMobs.type(ExtremeKind.ZOMBIE_PIGMAN_LORD)).findFirst().orElseThrow();
             settings.base(List.of());
+            settings.ite(List.of());
+            var draw=RandomSource.create(113L);
+            var control=RandomSource.create(113L);
+            for(int i=0;i<100;i++) {
+                var actual=MiteExtensions.policy().naturalSpawnVariant(nether,parentEntry,draw);
+                var expected=control.nextInt(5)==0?lordEntry.type():parentEntry.type();
+                h.assertTrue(actual.type()==expected,"Each pigman group uses the original one-in-five replacement draw");
+            }
             settings.ite(List.of(LORD + "=0.0"));
+            h.assertTrue(MiteExtensions.policy().naturalSpawnVariant(nether,parentEntry,draw)==parentEntry,"A zero rate also stops the replacement");
             double weight = MiteExtensions.policy().monsterSpawnWeightMultiplier(context, settings.position, EntityType.ZOMBIFIED_PIGLIN, 1D);
             h.assertTrue(Math.abs(weight - 1D) < 1E-12, "Disabling the lord preserves the parent's entire independent weight");
             h.assertTrue(ConfiguredMonsterSpawns.choose(nether,settings.position,R196SpawnRules.Category.MONSTER,List.of(parentEntry),RandomSource.create(65),true)!=null

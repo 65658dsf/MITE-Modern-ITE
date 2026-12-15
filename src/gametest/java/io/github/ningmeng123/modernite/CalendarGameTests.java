@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
 import io.github.ningmeng123.modernite.world.ExtremeWorldState;
+import io.github.ningmeng123.modernite.config.IteConfig;
 
 /** Verify the live base extension entry points and real entity transactions. @author NingMeng123 */
 @GameTestHolder("modern_ite") @PrefixGameTestTemplate(false)
@@ -33,27 +34,30 @@ public final class CalendarGameTests {
         var policy=MiteExtensions.policy();var context=new MiteExtensions.SpawnContext(level,io.github.ningmeng123.mite.rules.R196SpawnRules.Category.MONSTER,false);
         var settingsBefore=io.github.ningmeng123.modernite.config.IteConfig.localSnapshot();
         try {
-            // This source-rule test selects its historical settings explicitly; factory presets are tested separately.
-            Map.<String,Object>of("blood_moon_max_hostile_fraction",2D,"mob_max_spawn_count_chunk_base",50,
-                    "mob_max_spawn_count_day_minimum",0,"blood_moon_hostile_spawn_groups",3,
-                    "natural_local_hostile_limit",8).forEach((key,value)->io.github.ningmeng123.modernite.config.IteConfig.setting(key).set(value));
-            io.github.ningmeng123.modernite.config.IteConfig.refresh();
+            IteConfig.defaults().forEach((key,value)->IteConfig.setting(key).set(value));
+            IteConfig.refresh();
+            h.assertTrue(policy.extremeHostileSpawning() && IteConfig.integer("hostile_spawn_grace_ticks")==0,
+                    "Extreme LH enables immediate natural spawning");
             level.setDayTime(31*24000L);
             ExtremeWorldState.restoreGraceEnded(level,true);
             h.assertTrue(policy.independentHostileBudgets(level,false),"Deep and shallow monsters retain independent source budgets");
-            h.assertTrue(policy.monsterCap(level,false,289,0)==144&&policy.monsterCap(level,true,289,0)==288,"The first blood date doubles the chunk contribution and preserves the ordinary day addition before deep scaling");
-            h.assertTrue(policy.spawnGroups(context,3)==3&&policy.spawnAttempts(context,null,4)==4&&policy.spawnJitter(context,6)==6,"Blood dates default to the source three groups of four attempts and original scatter");
+            h.assertTrue(policy.monsterCap(level,false,289,0)==636&&policy.monsterCap(level,true,289,0)==1272,
+                    "The first blood date triples the whole allowance before deep scaling");
+            h.assertTrue(policy.spawnGroups(context,3)==6&&policy.spawnAttempts(context,null,4)==8&&policy.spawnJitter(context,6)==8,
+                    "Blood dates use six groups of eight attempts with wider scatter");
             var phase=net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse("mite:phase_spider"));
-            h.assertTrue(policy.spawnAttempts(context,phase,64)==64,"Phase spiders retain the source sixty-four-attempt special case");
-            h.assertTrue(policy.distantHostileSkipBound(context,2)==2,"Distant candidate rejection retains the source one-in-two draw on a blood date");
+            h.assertTrue(policy.spawnAttempts(context,phase,64)==0,"The signed blood phase-spider counter ends after selection");
+            h.assertTrue(policy.distantHostileSkipBound(context,2)==4,"Blood moon distant rejection uses a one-in-four draw");
             level.setDayTime(127*24000L);
-            h.assertTrue(policy.monsterCap(level,false,289,0)==184&&policy.monsterCap(level,true,289,0)==368&&policy.spawnGroups(context,3)==3&&policy.distantHostileSkipBound(context,2)==2,"Blue moon day 128 uses the ordinary independent source budgets");
+            h.assertTrue(policy.monsterCap(level,false,289,0)==240&&policy.monsterCap(level,true,289,0)==480&&policy.spawnGroups(context,3)==3
+                    &&policy.spawnAttempts(context,phase,64)==64&&policy.distantHostileSkipBound(context,2)==2,"Day 128 uses ordinary independent budgets");
             level.setDayTime(143*24000L);
-            h.assertTrue(policy.monsterCap(level,false,289,0)==256&&policy.monsterCap(level,true,289,0)==512&&policy.spawnAttempts(context,null,4)==4,"Day 144 retains the accelerated blood calendar with the source default cap formula");
+            h.assertTrue(policy.monsterCap(level,false,289,0)==768&&policy.monsterCap(level,true,289,0)==1536&&policy.spawnAttempts(context,null,4)==8,
+                    "Day 144 retains the accelerated blood calendar with the LH cap formula");
             var nether=h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
             var netherContext=new MiteExtensions.SpawnContext(nether,io.github.ningmeng123.mite.rules.R196SpawnRules.Category.MONSTER,false);
             int groups=policy.spawnGroups(netherContext,3);
-            h.assertTrue(groups==3&&policy.spawnAttempts(netherContext,null,4)==4,"Nether uses three ordinary groups of four attempts");
+            h.assertTrue((groups==3||groups==4)&&policy.spawnAttempts(netherContext,null,4)==5,"Nether uses three or four groups of five attempts");
             level.setDayTime(32*24000L);
             h.assertTrue(policy.spawnGroups(context,3)==3&&policy.localDensity(level,null,8)==8&&ExtremeRules.localHostileLimit(level)==32,"Ordinary natural crowd protection and the preserved support limit keep separate defaults");
             level.setDayTime(31*24000L+18000L);

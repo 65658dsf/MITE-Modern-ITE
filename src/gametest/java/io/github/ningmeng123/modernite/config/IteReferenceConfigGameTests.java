@@ -25,10 +25,10 @@ public final class IteReferenceConfigGameTests {
                 "The retired preset is absent from generated settings and every editor");
         var defaults=IteConfig.defaults();
         helper.assertTrue(defaults.get("blood_moon_max_hostile_fraction").equals(3D)
-                        &&defaults.get("ancient_bone_lord_spawn_limit_day").equals(33)
+                        &&defaults.get("ancient_bone_lord_spawn_limit_day").equals(192)
                         &&defaults.get("mob_max_spawn_count_day_minimum").equals(100)
-                        &&defaults.get("blood_moon_hostile_spawn_groups").equals(4),
-                "Generated values adopt the supplied 2026-10-24 factory preset");
+                        &&defaults.get("blood_moon_hostile_spawn_groups").equals(6),
+                "Generated values adopt the Extreme LH factory preset");
         var old=Map.<String,Object>of("reference_spawning",false,"mob_max_spawn_count_chunk_base",37,
                 "mob_max_spawn_count_day_minimum",123,"blood_moon_max_hostile_fraction",5D,
                 "local_hostile_limit",19,"compressed_skeleton_expand_count",9);
@@ -36,72 +36,41 @@ public final class IteReferenceConfigGameTests {
         helper.assertTrue(!validated.containsKey("reference_spawning"),"Legacy payload flags cannot select a second rule set");
         old.forEach((key,value)-> {if(!key.equals("reference_spawning"))helper.assertTrue(value.equals(validated.get(key)),
                 "Explicit editable and splitting values remain exact: "+key);});
-        helper.assertTrue(Integer.valueOf(3).equals(validated.get("extreme_mob_spawn_limit_day")),
-                "Missing extreme start dates retain the day-three default");
+        helper.assertTrue(Integer.valueOf(1).equals(validated.get("extreme_mob_spawn_limit_day")),
+                "Missing extreme start dates retain the day-one default");
         helper.succeed();
     }
 
     @GameTest(template="gear_empty",batch="ite_reference_config")
-    public static void retiredPresetFilesMigrateDefaultsOnceAndKeepCustomValues(GameTestHelper helper) throws Exception {
-        for(boolean retired:new boolean[]{true,false}) {
-            var file=Files.createTempFile("ite-retired-preset-",".toml");
-            try {
-                Files.writeString(file,"""
-                        # User annotations and unrelated features must survive.
-                        [GameMechanics.MobSpawning]
-                        reference_spawning = %s
-                        blood_moon_max_hostile_fraction = 3.0
-                        ancient_bone_lord_spawn_limit_day = 33
-                        mob_max_spawn_count_day_minimum = 100
-                        blood_moon_hostile_spawn_groups = 4
-                        mob_max_spawn_count_chunk_base = 73
-                        extreme_mob_spawn_limit_day = 17
-                        [Entities]
-                        compressed_skeleton_expand_count = 9
-                        """.formatted(retired));
-                IteConfig.migrateLegacySpawningConfig(file);
-                var parsed=new com.electronwill.nightconfig.toml.TomlParser().parse(Files.readString(file));
-                String prefix="GameMechanics.MobSpawning.";
-                helper.assertTrue(!parsed.contains(prefix+"reference_spawning")
-                                &&((Number)parsed.get(prefix+"blood_moon_max_hostile_fraction")).doubleValue()==3D
-                                &&((Number)parsed.get(prefix+"ancient_bone_lord_spawn_limit_day")).intValue()==33
-                                &&((Number)parsed.get(prefix+"mob_max_spawn_count_day_minimum")).intValue()==100
-                                &&((Number)parsed.get(prefix+"blood_moon_hostile_spawn_groups")).intValue()==4,
-                        "Either retired preset migrates only its four obsolete defaults");
-                helper.assertTrue(((Number)parsed.get(prefix+"mob_max_spawn_count_chunk_base")).intValue()==73
-                                &&((Number)parsed.get(prefix+"extreme_mob_spawn_limit_day")).intValue()==17
-                                &&((Number)parsed.get("Entities.compressed_skeleton_expand_count")).intValue()==9
-                                &&Files.readString(file).contains("User annotations"),
-                        "Custom values, splitting controls, unrelated sections and user comments survive migration");
-                Files.writeString(file,"""
-                        [GameMechanics.MobSpawning]
-                        mob_max_spawn_count_day_minimum = 100
-                        blood_moon_max_hostile_fraction = 3.0
-                        """);
-                String explicit=Files.readString(file);
-                IteConfig.migrateLegacySpawningConfig(file);
-                helper.assertTrue(Files.readString(file).equals(explicit),
-                        "Removing the old key makes migration one-time; later explicit edits are never reset");
-            } finally {Files.deleteIfExists(file);}
+    public static void extremeSpawningResetsBothFilesOnceIncludingHandEditedNumbers(GameTestHelper helper) {
+        var parser=new com.electronwill.nightconfig.toml.TomlParser();
+        String prefix="GameMechanics.MobSpawning";
+        for(boolean host:List.of(false,true)) {
+            var spec=host?io.github.ningmeng123.mite.config.MiteConfig.SPEC:IteConfig.SPEC;
+            String section=host?"monster_spawning":prefix;
+            String timing=section+"."+(host?"hostile_interval_ticks":"hostile_spawn_interval_ticks");
+            String weights=section+"."+(host?"weights":"natural_spawn_weights");
+            var data=parser.parse("[Entities]\ncompressed_skeleton_expand_count=9\n["+section+"]\nreference_spawning=false\n");
+            String rates=section+"."+(host?"rates":"natural_spawn_rates");
+            String entity=host?"minecraft:zombie":"modern_ite:zombie_chaos";
+            data.set(timing,73);data.set(weights,List.of(entity+"=0"));data.set(rates,List.of(entity+"=0.5"));
+            if(!host)data.set(prefix+".mob_max_spawn_count_chunk_base",37);
+            helper.assertTrue(io.github.ningmeng123.mite.config.ExtremeSpawnMigration.apply(spec,data,section),
+                    "An unmarked config is migrated independently");
+            helper.assertTrue(((Number)data.get(timing)).intValue()==(host?5:1)
+                    &&((List<?>)data.get(weights)).isEmpty()&&((List<?>)data.get(rates)).isEmpty()&&!data.contains(section+".reference_spawning")
+                    &&((Number)data.get("Entities.compressed_skeleton_expand_count")).intValue()==9,
+                    "Manual spawn edits are replaced while unrelated sections survive");
+            if(!host)helper.assertTrue(((Number)data.get(prefix+".mob_max_spawn_count_chunk_base")).intValue()==50,
+                    "The old explicit population value is overwritten");
+            data.set(timing,7);data.set(weights,List.of(entity+"=3"));data.set(rates,List.of(entity+"=2"));
+            var reloaded=parser.parse(new com.electronwill.nightconfig.toml.TomlWriter().writeToString(data));
+            helper.assertFalse(io.github.ningmeng123.mite.config.ExtremeSpawnMigration.apply(spec,reloaded,section),
+                    "A marked config does not migrate again");
+            helper.assertTrue(((Number)reloaded.get(timing)).intValue()==7&&reloaded.get(weights).equals(List.of(entity+"=3"))
+                            &&reloaded.get(rates).equals(List.of(entity+"=2")),
+                    "Edits made after migration survive a TOML round trip");
         }
-        var custom=Files.createTempFile("ite-custom-preset-",".toml");
-        try {
-            Files.writeString(custom,"""
-                    [GameMechanics.MobSpawning]
-                    reference_spawning = true
-                    blood_moon_max_hostile_fraction = 5.0
-                    ancient_bone_lord_spawn_limit_day = 234
-                    mob_max_spawn_count_day_minimum = 27
-                    blood_moon_hostile_spawn_groups = 7
-                    """);
-            IteConfig.migrateLegacySpawningConfig(custom);
-            var parsed=new com.electronwill.nightconfig.toml.TomlParser().parse(Files.readString(custom));
-            helper.assertTrue(((Number)parsed.get("GameMechanics.MobSpawning.blood_moon_max_hostile_fraction")).doubleValue()==5D
-                            &&((Number)parsed.get("GameMechanics.MobSpawning.ancient_bone_lord_spawn_limit_day")).intValue()==234
-                            &&((Number)parsed.get("GameMechanics.MobSpawning.mob_max_spawn_count_day_minimum")).intValue()==27
-                            &&((Number)parsed.get("GameMechanics.MobSpawning.blood_moon_hostile_spawn_groups")).intValue()==7,
-                    "Non-default custom values remain editable and exact even when the retired reference preset hid them");
-        } finally {Files.deleteIfExists(custom);}
         helper.succeed();
     }
 
@@ -110,11 +79,11 @@ public final class IteReferenceConfigGameTests {
         String key="extreme_mob_spawn_limit_day";
         var option=IteConfig.options().stream().filter(value->value.key().equals(key)).findFirst().orElseThrow();
         helper.assertTrue(option.path().equals(List.of("GameMechanics","MobSpawning",key))
-                        &&Integer.valueOf(3).equals(option.defaultValue())&&Integer.valueOf(3).equals(IteConfig.setting(key).getDefault())
+                        &&Integer.valueOf(1).equals(option.defaultValue())&&Integer.valueOf(1).equals(IteConfig.setting(key).getDefault())
                         &&option.minimum()==1D&&option.maximum()==1000000D,
                 "The editable start day retains its public path, integer default and bounds");
         for(Object invalid:List.of(0,-1,1000001,3.5D,Double.NaN,"65"))
-            helper.assertTrue(Integer.valueOf(3).equals(IteConfig.validated(Map.of(key,invalid)).get(key)),"Invalid start days use the supplied day-three default: "+invalid);
+            helper.assertTrue(Integer.valueOf(1).equals(IteConfig.validated(Map.of(key,invalid)).get(key)),"Invalid start days use the supplied day-one default: "+invalid);
         var before=IteConfig.localSnapshot();
         try {
             for(int day:new int[]{1,65,173,1000000}) {
@@ -128,9 +97,9 @@ public final class IteReferenceConfigGameTests {
 
     @GameTest(template="gear_empty",batch="ite_reference_config")
     public static void newCrowdAndPacingFieldsHaveTypedBoundsAndPublishImmediately(GameTestHelper helper) {
-        var defaults=Map.<String,Object>of("natural_local_hostile_limit",5,"full_moon_natural_local_hostile_limit",10,
+        var defaults=Map.<String,Object>of("natural_local_hostile_limit",8,"full_moon_natural_local_hostile_limit",10,
                 "blood_moon_natural_local_hostile_limit",12,"deep_hostile_cap_multiplier",2D,
-                "hostile_spawn_interval_ticks",5,"deep_spawn_chance_percent",10D,"surface_spawn_chance_percent",17D,
+                "hostile_spawn_interval_ticks",1,"deep_spawn_chance_percent",10D,"surface_spawn_chance_percent",17D,
                 "blood_moon_spawn_chance_multiplier",1D,"other_dimension_spawn_chance_multiplier",.25D);
         var before=IteConfig.localSnapshot();
         try {

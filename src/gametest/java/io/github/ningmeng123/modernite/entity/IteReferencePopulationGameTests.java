@@ -85,7 +85,7 @@ public final class IteReferencePopulationGameTests {
             site.date(10,10,true);site.player(0);
             var policy=MiteExtensions.policy();
             var context=new MiteExtensions.SpawnContext(site.level,R196SpawnRules.Category.MONSTER,false);
-            settings.set("mob_max_spawn_count_chunk_base",20);
+            settings.set("mob_max_spawn_count_chunk_base",10);
             settings.set("mob_max_spawn_count_increase_per_day",2D);
             settings.set("mob_max_spawn_count_day_minimum",0);
             settings.set("mob_max_spawn_count_day_maximum",0);
@@ -96,15 +96,15 @@ public final class IteReferencePopulationGameTests {
                     "Editing the deep multiplier changes only the deep budget");
             settings.set("deep_hostile_cap_multiplier",2D);
             settings.set("mob_max_spawn_count_day_minimum",30);
-            h.assertTrue(ExtremeRules.hostileCap(site.level,256,false)==50,"The edited day minimum is active");
+            h.assertTrue(ExtremeRules.hostileCap(site.level,256,false)==80,"The edited day minimum is active");
             settings.set("mob_max_spawn_count_day_maximum",35);site.date(20,20,true);
             h.assertTrue(ExtremeRules.hostileCap(site.level,256,false)==55,"The edited day maximum is active");
             settings.set("hostile_spawn_groups",7);settings.set("blood_moon_hostile_spawn_groups",9);settings.set("hostile_spawn_attempts",2);
             h.assertTrue(policy.spawnGroups(context,3)==7&&policy.spawnAttempts(context,null,4)==2,"Ordinary group and attempt controls alter the live source scheduler");
             settings.set("blood_moon_max_hostile_fraction",3D);site.date(32,32,true);
-            h.assertTrue(ExtremeRules.hostileCap(site.level,256,false)==95&&ExtremeRules.hostileCap(site.level,256,true)==190,
-                    "The edited blood multiplier applies to the chunk contribution without multiplying the clamped day addition");
-            h.assertTrue(policy.spawnGroups(context,3)==9&&policy.spawnAttempts(context,null,4)==2,"The blood group control is active independently");
+            h.assertTrue(ExtremeRules.hostileCap(site.level,256,false)==165&&ExtremeRules.hostileCap(site.level,256,true)==330,
+                    "The edited blood multiplier applies after adding the clamped day allowance");
+            h.assertTrue(policy.spawnGroups(context,3)==9&&policy.spawnAttempts(context,null,4)==4,"Blood doubles the configured attempts in each group");
             h.assertTrue(policy.independentHostileBudgets(site.level,false)&&R196MobSpawning.referenceSpawning(site.level),
                     "Editing every cap and attempt field retains the one source scheduler and independent height budgets");
             settings.set("mob_max_spawn_count_chunk_base",0);settings.set("mob_max_spawn_count_increase_per_day",0D);
