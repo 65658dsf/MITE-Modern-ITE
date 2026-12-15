@@ -76,6 +76,48 @@ public final class SourceCraftingGameTests {
     private SourceCraftingGameTests() {}
 
     @GameTest(template = "gear_empty")
+    public static void forgingTablesRequireTheirOwnWorkbenchForPreviewAndProduction(GameTestHelper h) {
+        var level = h.getLevel();
+        var pages = WorkbenchJeiRecipes.index(level).recipes();
+        try (Session session = new Session(h, true)) {
+            for (String material : List.of("iron", "mithril", "adamantium", "vibranium")) {
+                var id = ExtremeContent.id(material + "_forging_table");
+                var item = BuiltInRegistries.ITEM.getOptional(id).orElseThrow();
+                var recipe = level.getRecipeManager().byKey(id).orElseThrow().value();
+                var benchId = MiteWorkbenches.TABLES.get(material).getId().toString();
+                h.assertValueEqual(TimedCraftingRecipes.get(id).requiredBench(), material, "The manufacturing rule matches " + id);
+                h.assertValueEqual(pages.stream().filter(p -> p.output().is(item)).map(p -> p.workstationId()).toList(),
+                        List.of(benchId), "Only the matching workbench lists " + id);
+                h.assertValueEqual(WorkbenchJeiRecipes.categoryCatalysts(benchId), List.of(benchId),
+                        "The JEI sidebar names the exact bench for " + id);
+                for (var bench : MiteWorkbenches.TABLES.entrySet()) {
+                    session.clear();
+                    level.setBlockAndUpdate(session.table, bench.getValue().get().defaultBlockState());
+                    for (int slot = 0; slot < recipe.getIngredients().size(); slot++) {
+                        var ingredient = recipe.getIngredients().get(slot);
+                        if (!ingredient.isEmpty()) session.grid.setItem(slot, ingredient.getItems()[0].copy());
+                    }
+                    session.menu.slotsChanged(session.grid);
+                    if (bench.getKey().equals(material)) {
+                        h.assertTrue(session.menu.getSlot(0).getItem().is(item), "Matching bench previews " + id);
+                        session.menu.clicked(0, 0, ClickType.PICKUP, session.player);
+                        session.finishBatch(0, item, 1);
+                        h.assertTrue(session.grid.isEmpty(), "One complete batch pays for the table");
+                    } else {
+                        var before = TimedCraftingController.snapshot(session.grid);
+                        h.assertTrue(session.menu.getSlot(0).getItem().isEmpty(), bench.getKey() + " cannot preview " + id);
+                        session.menu.getSlot(0).set(new ItemStack(item));
+                        h.assertFalse(TimedCraftingController.start(session.player, session.menu), "A stale result cannot start production");
+                        h.assertTrue(session.menu.quickMoveStack(session.player, 0).isEmpty()
+                                && TimedCraftingController.matches(before, session.grid), "Shift-click cannot take the table or consume inputs");
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
     public static void starterPhantomBladesConsumeEightSwordsAroundOneBlockAtTheWorkbench(GameTestHelper h) {
         var level = h.getLevel();
         var blocks = Map.of("copper", Items.COPPER_BLOCK, "silver", MiteMetalBlocks.STORAGE.get("silver").get().asItem(),

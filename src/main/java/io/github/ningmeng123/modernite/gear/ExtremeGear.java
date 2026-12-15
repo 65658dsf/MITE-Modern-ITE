@@ -100,11 +100,11 @@ public final class ExtremeGear {
     });
     public static final DeferredBlock<GearStationBlock> GEM_SETTING = station("gem_setting", -1);
     public static final DeferredBlock<GrinderBlock> GRINDER = BLOCKS.register("grinder", () -> new GrinderBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).strength(2, 10)));
+    public static final List<String> FORGE_MATERIALS = List.of("iron", "mithril", "adamantium", "vibranium");
     public static final List<DeferredBlock<GearStationBlock>> FORGES = new ArrayList<>();
     static {
         ITEMS.registerSimpleBlockItem(GRINDER);
-        String[] materials = {"iron", "mithril", "adamantium", "vibranium"};
-        for (int i = 0; i < materials.length; i++) FORGES.add(station(materials[i] + "_forging_table", i));
+        for (int i = 0; i < FORGE_MATERIALS.size(); i++) FORGES.add(station(FORGE_MATERIALS.get(i) + "_forging_table", i));
     }
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GearStationEntity>> STATION_ENTITY =
             ENTITIES.register("gear_station", () -> BlockEntityType.Builder.of(GearStationEntity::new, stationBlocks()).build(null));

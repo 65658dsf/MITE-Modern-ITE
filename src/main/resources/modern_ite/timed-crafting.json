@@ -528,9 +528,9 @@
     },
     "modern_ite:adamantium_forging_table": {
       "difficulty": 77600.0,
-      "required_bench": "iron",
+      "required_bench": "adamantium",
       "source_order": -1,
-      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:adamantium_ingot (25600.0); 1 * modern_ite:mithril_forging_table (800.0); old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:adamantium_ingot (25600.0); 1 * modern_ite:mithril_forging_table (800.0); each forging table requires its matching material workbench"
     },
     "modern_ite:bastion_eye": {
       "difficulty": 100.0,
@@ -1406,7 +1406,7 @@
       "difficulty": 26560.0,
       "required_bench": "iron",
       "source_order": -1,
-      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * minecraft:oak_planks (80.0); 1 * minecraft:iron_ingot (800.0); 1 * mite:iron_crafting_table (160.0); 1 * minecraft:anvil (24800.0); 3 * minecraft:obsidian (240.00001525878906); old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * minecraft:oak_planks (80.0); 1 * minecraft:iron_ingot (800.0); 1 * mite:iron_crafting_table (160.0); 1 * minecraft:anvil (24800.0); 3 * minecraft:obsidian (240.00001525878906); each forging table requires its matching material workbench"
     },
     "modern_ite:iron_knife": {
       "difficulty": 850.0,
@@ -1452,9 +1452,9 @@
     },
     "modern_ite:mithril_forging_table": {
       "difficulty": 20000.0,
-      "required_bench": "iron",
+      "required_bench": "mithril",
       "source_order": -1,
-      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:mithril_ingot (6400.0); 1 * modern_ite:iron_forging_table (800.0); old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:mithril_ingot (6400.0); 1 * modern_ite:iron_forging_table (800.0); each forging table requires its matching material workbench"
     },
     "modern_ite:nether_ender_eye": {
       "difficulty": 100.0,
@@ -1542,9 +1542,9 @@
     },
     "modern_ite:vibranium_forging_table": {
       "difficulty": 160800.0,
-      "required_bench": "iron",
+      "required_bench": "vibranium",
       "source_order": -1,
-      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:vibranium_ingot (51200.0); 2 * minecraft:netherite_ingot (3200.0); 1 * modern_ite:adamantium_forging_table (800.0); old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:vibranium_ingot (51200.0); 2 * minecraft:netherite_ingot (3200.0); 1 * modern_ite:adamantium_forging_table (800.0); each forging table requires its matching material workbench"
     },
     "modern_ite:vibranium_furnace": {
       "difficulty": 164480.0,

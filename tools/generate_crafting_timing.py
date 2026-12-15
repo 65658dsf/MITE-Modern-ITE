@@ -158,8 +158,8 @@ def generate() -> dict:
         elif name in ("iron_enhance_stone", "mithril_enhance_stone", "adamantium_enhance_stone"):
             required_bench = name.removesuffix("_enhance_stone")
         elif name.endswith("_forging_table"):
-            required_bench = "iron"
-            evidence += "; old BlockForgingTable.addItemBlockMaterials uses iron for all metadata"
+            required_bench = name.removesuffix("_forging_table")
+            evidence += "; each forging table requires its matching material workbench"
         elif name in ("vibranium_chest", "vibranium_furnace", "vibranium_blast_furnace"):
             required_bench = "vibranium"
         elif name.startswith("dynamic_core_"):
