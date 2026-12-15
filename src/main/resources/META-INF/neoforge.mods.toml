@@ -3,6 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="modern_ite"
+enumExtensions="META-INF/enumextensions.json"
 version="${version}"
 displayName="MITE: Modern ITE"
 logoFile="logo.png"

@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -26,6 +27,11 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 /** Live socket and forging effects; neither system writes ordinary enchantments. @author NingMeng123 */
 public final class GearEvents {
     private GearEvents() {}
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void weaponExperience(LivingExperienceDropEvent event) {
+        WeaponKillGrowth.awardExperience(event);
+    }
 
     @SubscribeEvent
     public static void tickStation(PlayerTickEvent.Post event) {

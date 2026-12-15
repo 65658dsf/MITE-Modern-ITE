@@ -21,6 +21,7 @@ public abstract class WeaponKillGrowthMixin {
     @WrapOperation(method = "killed", at = @At(value = "INVOKE", target =
             "Lio/github/ningmeng123/mite/progression/GearProgression;award(Lnet/minecraft/world/item/ItemStack;JLnet/minecraft/server/level/ServerPlayer;)V"))
     private static void modernite$countMonster(ItemStack weapon, long xp, ServerPlayer player, Operation<Void> original, LivingDeathEvent event) {
+        WeaponKillGrowth.creditExperience(event.getEntity(), player, weapon);
         if (event.getEntity() instanceof Mob mob && MonsterHunting.monster(mob)) WeaponKillGrowth.record(weapon);
         original.call(weapon, xp, player);
     }

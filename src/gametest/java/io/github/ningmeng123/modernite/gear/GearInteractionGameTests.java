@@ -2,13 +2,21 @@ package io.github.ningmeng123.modernite.gear;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.phantom.PhantomBladeSystem;
+import io.github.ningmeng123.mite.progression.GearModifier;
+import io.github.ningmeng123.mite.progression.GearProgress;
+import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.progression.GearProgressionEvents;
 import io.github.ningmeng123.mite.registry.MitePhantomBlades;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.survival.GrindstoneExperienceAccess;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
+import io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments;
 import io.netty.buffer.Unpooled;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
@@ -17,6 +25,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
@@ -39,8 +49,11 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -82,6 +95,65 @@ public final class GearInteractionGameTests {
         var piglin = EntityType.PIGLIN.create(level);
         piglin.moveTo(owner.position());
         h.assertFalse(PhantomBladeSystem.validTarget(owner, piglin), "A neutral piglin is safe");
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void experienceRollsAsAnIndependentWeaponModifierUpToRankFive(GameTestHelper h) {
+        var modifier = WeaponKillGrowth.EXPERIENCE.getValue();
+        var sword = new ItemStack(Items.IRON_SWORD);
+        h.assertTrue(GearProgression.modifierCandidates(sword).contains(modifier)
+                && modifier.maximumLevel() == 5 && modifier.weight() == 7, "Experience belongs to the weapon pool");
+        for (var item : List.of(Items.IRON_PICKAXE, Items.IRON_HELMET, Items.SHIELD, Items.BOW))
+            h.assertFalse(GearProgression.modifierCandidates(new ItemStack(item)).contains(modifier),
+                    "Non-weapon modifier pools exclude Experience");
+        var ranks = new HashMap<ResourceLocation, Integer>();
+        for (GearModifier candidate : GearProgression.modifierCandidates(sword))
+            ranks.put(candidate.id(), candidate == modifier ? 4 : candidate.maximumLevel(sword));
+        sword.set(GearProgression.PROGRESS.get(), new GearProgress(UUID.randomUUID(), 1, 0, ranks, 1));
+        GearProgression.award(sword, 10_000_000L, player(h, "RankFive"));
+        var restored = ItemStack.parse(h.getLevel().registryAccess(), sword.save(h.getLevel().registryAccess())).orElseThrow();
+        h.assertValueEqual(GearProgression.state(restored).affixes().get(modifier.id()), Integer.valueOf(5),
+                "A multi-level award rolls the final rank only once and persists it");
+        h.assertTrue(GearProgression.modifierCandidates(restored).isEmpty() && !restored.isEnchanted(),
+                "The saturated modifier leaves the pool and never writes an enchantment");
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void experiencePaysFivePerRankOnlyForTheCreditedWeapon(GameTestHelper h) {
+        var owner = player(h, "Experience");
+        var level = h.getLevel();
+        var modifier = WeaponKillGrowth.EXPERIENCE.getValue();
+        var enchantment = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(
+                ResourceKey.create(Registries.ENCHANTMENT, ExtremeEnchantments.key("experience")));
+        for (int rank : new int[]{1, 2, 3, 4, 5, 9}) {
+            var sword = new ItemStack(Items.IRON_SWORD);
+            sword.set(GearProgression.PROGRESS.get(), new GearProgress(UUID.randomUUID(), 5, 0, Map.of(modifier.id(), rank), 1));
+            if (rank == 9) sword.enchant(enchantment, 3);
+            owner.setItemInHand(InteractionHand.MAIN_HAND, sword);
+            var zombie = EntityType.ZOMBIE.create(level);
+            zombie.moveTo(owner.position());
+            int[] extra = {-1};
+            Consumer<LivingExperienceDropEvent> capture = event -> {
+                if (event.getEntity() == zombie) extra[0] = event.getDroppedExperience() - event.getOriginalExperience();
+            };
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, LivingExperienceDropEvent.class, capture);
+            try { zombie.hurt(level.damageSources().playerAttack(owner), 1000F); }
+            finally { NeoForge.EVENT_BUS.unregister(capture); }
+            int ordinaryBonus = rank == 9 ? 4 : 0;
+            h.assertValueEqual(extra[0], 5 * Math.min(rank, 5) + ordinaryBonus,
+                    "The bounded modifier stacks independently with the ordinary enchantment at rank " + rank);
+        }
+        var bow = new ItemStack(Items.BOW);
+        owner.getInventory().setItem(2, bow);
+        var arrow = new Arrow(level, owner, new ItemStack(Items.ARROW), bow);
+        GearProgressionEvents.projectile(arrow, bow);
+        var victim = EntityType.ZOMBIE.create(level);
+        GearProgressionEvents.killed(new LivingDeathEvent(victim, level.damageSources().arrow(arrow, owner)));
+        var drop = new LivingExperienceDropEvent(victim, owner, 10);
+        GearEvents.weaponExperience(drop);
+        h.assertValueEqual(drop.getDroppedExperience(), 10, "Switching to a sword cannot give its bonus to an arrow");
         h.succeed();
     }
 

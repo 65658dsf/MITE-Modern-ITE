@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "io/github/ningmeng123/mite/progression/GearModifier",
+      "name": "MODERN_ITE_WEAPON_EXPERIENCE",
+      "constructor": "(Lnet/minecraft/resources/ResourceLocation;IIFLjava/util/function/Predicate;)V",
+      "parameters": {
+        "class": "io/github/ningmeng123/modernite/gear/WeaponKillGrowth",
+        "field": "EXPERIENCE"
+      }
+    }
+  ]
+}
