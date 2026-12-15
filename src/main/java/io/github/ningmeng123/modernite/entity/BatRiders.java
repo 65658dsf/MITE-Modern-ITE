@@ -28,9 +28,10 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
-/** Extreme's one-in-five bat mounts share their rider's spawn admission. @author NingMeng123 */
+/** Extreme's bat mounts share their rider's spawn admission. @author NingMeng123 */
 @EventBusSubscriber(modid = ModernIte.MOD_ID)
 public final class BatRiders {
+    private static final int MOUNT_CHANCE_PERCENT = 3;
     static final String PENDING_MOUNT = "modern_ite:pending_bat_mount";
     private record Ride(Mob rider, Mob bat) {}
     private static final Map<FinalizeSpawnEvent, Ride> FINALIZING = new WeakHashMap<>();
@@ -43,7 +44,7 @@ public final class BatRiders {
         if (event.isCanceled() || event.isSpawnCancelled() || rider.isPassenger()
                 || !(rider.level() instanceof ServerLevel level)) return;
         EntityType<? extends Mob> mountType = mountType(rider);
-        if (mountType == null || !unlocked(level) || rider.getRandom().nextInt(5) != 0) return;
+        if (mountType == null || !unlocked(level) || rider.getRandom().nextInt(100) >= MOUNT_CHANCE_PERCENT) return;
         if (!level.getServer().isSameThread()) {
             rider.getPersistentData().putString(PENDING_MOUNT, BuiltInRegistries.ENTITY_TYPE.getKey(mountType).toString());
             return;

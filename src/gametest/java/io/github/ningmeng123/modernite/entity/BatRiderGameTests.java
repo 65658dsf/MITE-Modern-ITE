@@ -55,12 +55,20 @@ public final class BatRiderGameTests {
     }
 
     @GameTest(template = "gear_empty")
-    public static void actualFinalizeRollCreatesTheMountAndTheOtherFourOutcomesStayGrounded(GameTestHelper helper) {
+    public static void exactlyThreeOfOneHundredFinalizeRollsCreateAMount(GameTestHelper helper) {
         try (Site site = new Site(helper)) {
-            for (EntityType<?> type : List.of(EntityType.SKELETON, EntityType.WITHER_SKELETON, EntityType.CREEPER)) {
+            var types = List.of(EntityType.SKELETON, EntityType.WITHER_SKELETON, EntityType.CREEPER);
+            for (int outcome = 0; outcome < 100; outcome++) {
+                EntityType<?> type = types.get(outcome % types.size());
                 Mob rider = site.mob(type);
                 EntityType<? extends Mob> expected = BatRiders.mountType(rider);
-                roll(rider, 0, () -> finalizeEgg(site, rider));
+                int before = site.bats.size();
+                roll(rider, outcome, () -> finalizeEgg(site, rider));
+                if (outcome >= 3) {
+                    helper.assertFalse(rider.isPassenger(), "The rider stays grounded on roll " + outcome);
+                    helper.assertValueEqual(site.bats.size(), before, "An unsuccessful outcome creates no extra bat");
+                    continue;
+                }
                 helper.assertTrue(rider.getVehicle() instanceof Bat bat && bat.getType() == expected && bat.isAddedToLevel(),
                         "The successful native finalization roll creates and joins the expected bat: " + type);
                 helper.assertTrue(site.base.level.addFreshEntity(rider), "The normal spawn caller adds its actual rider after finalization");
@@ -71,13 +79,6 @@ public final class BatRiderGameTests {
                 BatRiders.finishJoin(laterRejectedJoin);
                 helper.assertTrue(rider.getVehicle() instanceof Bat bat && bat.isAddedToLevel() && !bat.isRemoved(),
                         "A later canceled rejoin preserves the already admitted mount");
-            }
-            for (int outcome = 1; outcome < 5; outcome++) {
-                Mob rider = site.mob(EntityType.SKELETON);
-                int before = site.bats.size();
-                roll(rider, outcome, () -> finalizeEgg(site, rider));
-                helper.assertFalse(rider.isPassenger(), "Each unsuccessful one-in-five outcome leaves the rider grounded");
-                helper.assertValueEqual(site.bats.size(), before, "An unsuccessful outcome creates no extra bat");
             }
             Mob mounted = site.mob(EntityType.CREEPER);
             Mob existingBat = site.mob(EntityType.BAT);
@@ -314,7 +315,7 @@ public final class BatRiderGameTests {
 
     private static long seedForOutcome(int outcome) {
         long seed = 0L;
-        while (RandomSource.create(seed).nextInt(5) != outcome) seed++;
+        while (RandomSource.create(seed).nextInt(100) != outcome) seed++;
         return seed;
     }
 
