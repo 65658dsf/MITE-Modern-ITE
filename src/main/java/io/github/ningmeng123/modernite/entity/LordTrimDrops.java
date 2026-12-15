@@ -17,8 +17,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 /** Existing lord identities share one optional vanilla trim reward per death. @author NingMeng123 */
 @EventBusSubscriber(modid = ModernIte.MOD_ID)
 public final class LordTrimDrops {
-    private static final int DROP_CHANCE_PERCENT = 10;
-    private static final List<Item> TEMPLATES = List.of(
+    static final int DROP_CHANCE_PERCENT = 10;
+    static final List<Item> TEMPLATES = List.of(
             Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, Items.DUNE_ARMOR_TRIM_SMITHING_TEMPLATE,
             Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.WILD_ARMOR_TRIM_SMITHING_TEMPLATE,
             Items.WARD_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE,

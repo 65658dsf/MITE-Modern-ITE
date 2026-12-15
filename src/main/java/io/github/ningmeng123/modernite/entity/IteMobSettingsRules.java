@@ -65,6 +65,10 @@ public final class IteMobSettingsRules {
     /** Replace the source wool purchase, including saved offers, without resetting stock or reputation. */
     public static void villagerOffers(Villager villager,MerchantOffers offers){
         if(villager.level().isClientSide||villager.isBaby())return;
+        adjustWoolTrades(offers);
+    }
+
+    static void adjustWoolTrades(MerchantOffers offers){
         var shard=BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mite","emerald_shard"));
         int wool=IteConfig.integer("villager_wool_to_emerald_shard_count");
         int shards=IteConfig.integer("villager_wool_to_emerald_shard_shard_count");

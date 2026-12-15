@@ -172,25 +172,43 @@ public final class ExtremeEconomy {
         if (item == Items.AIR) throw new IllegalStateException("Missing Extreme economy item " + id);
         return item;
     }
-    public static MerchantOffer book(Villager villager, boolean special) {
-        if (villager.getVillagerData().getLevel() < io.github.ningmeng123.mite.crafting.VillagerBookTrades.MINIMUM_LEVEL) return null;
-        var pool = villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders()
+    private static List<Holder.Reference<Enchantment>> bookPool(Villager villager, boolean special) {
+        return villager.level().registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders()
                 .filter(io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments::enabled)
                 .filter(holder -> !holder.is(EnchantmentTags.CURSE))
                 .filter(holder -> holder.unwrapKey().map(key -> !key.location().toString().equals("modern_ite:experience")
                         && SPECIAL.contains(key.location().toString()) == special).orElse(false))
                 .filter(holder -> special || holder.value().getMaxLevel() > 1).toList();
+    }
+    public static MerchantOffer book(Villager villager, boolean special) {
+        if (villager.getVillagerData().getLevel() < io.github.ningmeng123.mite.crafting.VillagerBookTrades.MINIMUM_LEVEL) return null;
+        var pool = bookPool(villager, special);
         if (pool.isEmpty()) return null;
         Holder<Enchantment> enchantment = pool.get(villager.getRandom().nextInt(pool.size()));
+        return bookOffer(enchantment, special, villager.getRandom());
+    }
+    private static MerchantOffer bookOffer(Holder<Enchantment> enchantment, boolean special, RandomSource random) {
         String id = enchantment.unwrapKey().orElseThrow().location().toString();
         int maximum = enchantment.value().getMaxLevel();
         if (id.equals("minecraft:fortune")) maximum = Math.min(maximum, 3);
-        int level = 1 + villager.getRandom().nextInt(maximum);
-        int price = EconomyRules.bookPrice(level, special && enchantment.value().getMaxLevel() == 1, villager.getRandom().nextInt(10));
+        int level = 1 + random.nextInt(maximum);
+        int price = EconomyRules.bookPrice(level, special && enchantment.value().getMaxLevel() == 1, random.nextInt(10));
         ItemStack result = new ItemStack(Items.ENCHANTED_BOOK);
         var enchants = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY); enchants.set(enchantment, level);
         result.set(DataComponents.STORED_ENCHANTMENTS, enchants.toImmutable());
         return exchange(Items.EMERALD, price, result);
+    }
+    /** One reproducible example per eligible row and enchantment. No saved stock or world RNG is touched. */
+    public static void preview(Villager villager, java.util.function.Consumer<MerchantOffer> output) {
+        String path = BuiltInRegistries.VILLAGER_PROFESSION.getKey(villager.getVillagerData().getProfession()).getPath();
+        String profession = SMITHS.contains(path) ? "smith" : path;
+        RandomSource random = RandomSource.create(196L);
+        for (Row row : ROWS) {
+            if (!row.profession().equals(profession)) continue;
+            if (!row.id().equals("book")) output.accept(create(row, random));
+            else for (boolean special : List.of(false, true))
+                for (var holder : bookPool(villager, special)) output.accept(bookOffer(holder, special, random));
+        }
     }
     @SubscribeEvent public static void traded(TradeWithVillagerEvent event) {
         if (!(event.getAbstractVillager() instanceof Villager villager) || villager.isBaby() || villager.level().isClientSide) return;

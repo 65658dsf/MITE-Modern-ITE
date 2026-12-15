@@ -29,6 +29,9 @@ import net.neoforged.bus.api.IEventBus;
 
 /** One provider owns all extension decisions; the base scheduler remains authoritative. @author NingMeng123 */
 public final class ExtremeRules implements MiteExtensions.Policy {
+    @Override public io.github.ningmeng123.mite.api.ResourcePreviews resourcePreviews() {
+        return io.github.ningmeng123.modernite.entity.ExtremeResourcePreviews.INSTANCE;
+    }
     private static final Set<String> DAMAGE_ENCHANTMENTS = Set.of(
             "minecraft:sharpness", "minecraft:smite", "minecraft:bane_of_arthropods");
     @Override public int gemSacrificeExperience(ItemStack stack,int original) { return io.github.ningmeng123.modernite.item.IteItemRules.gemSacrificeExperience(stack,original); }
