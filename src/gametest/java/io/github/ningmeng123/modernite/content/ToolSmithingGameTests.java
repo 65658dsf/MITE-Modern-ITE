@@ -16,7 +16,9 @@ import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.Quality;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
+import io.github.ningmeng123.mite.rules.StructureUnlockRules.Metric;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
+import io.github.ningmeng123.mite.worldgen.StructureExplorationData;
 import io.github.ningmeng123.modernite.gear.ExtremeGear;
 import io.github.ningmeng123.modernite.gear.GemSockets;
 import io.github.ningmeng123.modernite.gear.GemType;
@@ -166,8 +168,16 @@ public final class ToolSmithingGameTests {
                                 && session.menu.getSlot(0).getItem().getCount() == 1
                                 && session.menu.getSlot(2).getItem().getCount() == required,
                         "No equipment, template or ingot commits before the final smithing tick");
+                if (material.equals("mithril")) {
+                    h.assertValueEqual(StructureExplorationData.get(h.getLevel()).value(session.player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED),
+                            0L, "The mithril tool prerequisite waits for completion");
+                }
                 TimedSmithingController.tick(session.player);
                 current = session.menu.getCarried().copy();
+                if (material.equals("mithril")) {
+                    h.assertValueEqual(StructureExplorationData.get(h.getLevel()).value(session.player.getUUID(), Metric.MITHRIL_TOOL_CRAFTED),
+                            1L, "The actual upgraded pickaxe earns the shared tool prerequisite");
+                }
                 h.assertTrue(current.is(target) && current.getCount() == 1 && session.menu.getSlot(0).getItem().isEmpty()
                                 && session.menu.getSlot(1).getItem().isEmpty() && session.menu.getSlot(2).getItem().isEmpty(),
                         "Completion delivers one tool and consumes exactly one template, source and full material batch");
