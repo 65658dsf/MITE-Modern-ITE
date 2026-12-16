@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ancient_metal_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {"items": "mite:ancient_metal_ingot"}
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": ["mite:ancient_metal_phantom_blade"]
+  }
+}

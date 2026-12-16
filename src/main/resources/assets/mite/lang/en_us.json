@@ -1,4 +1,4 @@
 {
   "item.mite.smithing_template.equipment_upgrade.base_slot_description": "Place the metal equipment or phantom blade to upgrade here",
-  "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "Add the required ingots for equipment or two target metal blocks for a phantom blade"
+  "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "Add the required ingots for equipment. Use 2 ancient metal ingots to upgrade an iron phantom blade or 2 blocks of the target metal for other blades"
 }

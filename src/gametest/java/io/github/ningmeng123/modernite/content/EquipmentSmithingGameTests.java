@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -68,7 +69,7 @@ public final class EquipmentSmithingGameTests {
     private EquipmentSmithingGameTests() {}
 
     @GameTest(template = "gear_empty")
-    public static void phantomBladeUpgradesRequireThePreviousBladeAndPayTwoBlocks(GameTestHelper h) {
+    public static void phantomBladeUpgradesUseTwoAncientMetalIngotsAndTwoBlocksForOtherTiers(GameTestHelper h) {
         var level = h.getLevel();
         var registry = level.getRecipeManager();
         var starters = List.of("copper", "silver", "gold", "rusted_iron");
@@ -80,22 +81,27 @@ public final class EquipmentSmithingGameTests {
                     && pages.stream().noneMatch(page -> page.output().is(blade)), "Workbenches alone make the " + starter + " starter");
         }
         try (SmithingSession session = new SmithingSession(h)) {
+            var unlock = session.player.server.getAdvancements().get(ResourceLocation.parse("mite:recipes/combat/ancient_metal_phantom_blade"));
+            h.assertTrue(unlock != null, "The ancient metal blade recipe has an unlock condition");
+            CriteriaTriggers.INVENTORY_CHANGED.trigger(session.player, session.player.getInventory(), new ItemStack(ingot("ancient_metal")));
+            h.assertTrue(session.player.getAdvancements().getOrStartProgress(unlock).isDone(), "An ingot unlocks the recipe without a block");
             for (int tier = 0; tier < CHAIN.size(); tier++) {
                 String material = CHAIN.get(tier);
                 Item target = item("mite:" + material + "_phantom_blade");
                 Item block = item((tier == 0 ? "minecraft:" : "mite:") + material + "_block");
+                Item addition = material.equals("ancient_metal") ? ingot(material) : block;
                 var bases = tier == 0 ? starters : List.of(CHAIN.get(tier - 1));
                 var page = pages.stream().filter(p -> p.output().is(target)).findFirst().orElseThrow();
-                h.assertTrue(page.additions().getFirst().is(block) && page.additions().getFirst().getCount() == 2
+                h.assertTrue(page.additions().size() == 1 && page.additions().getFirst().is(addition) && page.additions().getFirst().getCount() == 2
                         && page.bases().size() == bases.size(), "JEI shows the executable payment for " + material);
                 for (String base : bases) {
                     ItemStack blade = new ItemStack(item("mite:" + base + "_phantom_blade"));
-                    var input = new SmithingRecipeInput(template(), blade, new ItemStack(block, 2));
+                    var input = new SmithingRecipeInput(template(), blade, new ItemStack(addition, 2));
                     h.assertTrue(registry.getRecipeFor(RecipeType.SMITHING, input, level).orElseThrow().value()
                             .getResultItem(level.registryAccess()).is(target), "Valid blade route: " + base + " -> " + material);
                 }
                 if (tier > 0) {
-                    var skipped = new SmithingRecipeInput(template(), new ItemStack(item("mite:copper_phantom_blade")), new ItemStack(block, 2));
+                    var skipped = new SmithingRecipeInput(template(), new ItemStack(item("mite:copper_phantom_blade")), new ItemStack(addition, 2));
                     h.assertTrue(registry.getRecipeFor(RecipeType.SMITHING, skipped, level).isEmpty(), "Cannot skip directly from copper to " + material);
                 }
                 session.clear();
@@ -108,9 +114,12 @@ public final class EquipmentSmithingGameTests {
                 session.menu.getSlot(2).set(new ItemStack(block, 2));
                 h.assertTrue(!session.menu.getSlot(3).hasItem(), "The former block-only input cannot bypass " + material);
                 session.menu.getSlot(1).set(blade);
-                session.menu.getSlot(2).set(new ItemStack(block));
-                h.assertTrue(!session.menu.getSlot(3).hasItem(), "One block cannot start " + material);
-                session.menu.getSlot(2).set(new ItemStack(block, 3));
+                if (material.equals("ancient_metal")) {
+                    h.assertFalse(session.menu.getSlot(3).hasItem(), "Two ancient metal blocks cannot upgrade an iron blade");
+                }
+                session.menu.getSlot(2).set(new ItemStack(addition));
+                h.assertFalse(session.menu.getSlot(3).hasItem(), "One unit cannot start " + material);
+                session.menu.getSlot(2).set(new ItemStack(addition, 3));
                 int period = TimedSmithingController.period(session.player, session.menu);
                 h.assertTrue(period > 0 && session.menu.getSlot(3).getItem().is(target), "Timed preview for " + material);
                 session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
@@ -119,8 +128,8 @@ public final class EquipmentSmithingGameTests {
                 h.assertTrue(made.is(target) && made.getCount() == 1 && made.getHoverName().equals(name)
                                 && made.getOrDefault(ExtremeGear.WEAPON_KILLS.get(), 0L) == 10001L
                                 && !session.menu.getSlot(0).hasItem() && !session.menu.getSlot(1).hasItem()
-                                && session.menu.getSlot(2).getItem().getCount() == 1,
-                        "Finishing consumes the template, predecessor and exactly two blocks for " + material);
+                                && session.menu.getSlot(2).getItem().is(addition) && session.menu.getSlot(2).getItem().getCount() == 1,
+                        "Finishing consumes the template, predecessor and exactly two units of the upgrade material for " + material);
             }
         }
         h.succeed();

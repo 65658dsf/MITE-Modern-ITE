@@ -2,6 +2,6 @@
   "type": "minecraft:smithing_transform",
   "template": {"item": "mite:equipment_upgrade_smithing_template"},
   "base": {"item": "mite:iron_phantom_blade"},
-  "addition": {"item": "mite:ancient_metal_block"},
+  "addition": {"item": "mite:ancient_metal_ingot"},
   "result": {"id": "mite:ancient_metal_phantom_blade", "count": 1}
 }

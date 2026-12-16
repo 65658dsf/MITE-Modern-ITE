@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = MaterialUpgradeRequirements.class, remap = false)
 public abstract class PhantomBladeUpgradeCostMixin {
     @ModifyReturnValue(method = "additionCount", at = @At("RETURN"))
-    private static int modernite$twoBlocksPerBladeUpgrade(int original, SmithingRecipe recipe, ItemStack result) {
+    private static int modernite$bladeUpgradeAdditionCount(int original, SmithingRecipe recipe, ItemStack result) {
         if (result.getItem() instanceof PhantomBladeItem && recipe instanceof SmithingRecipeIngredients ingredients) {
             for (ItemStack base : ingredients.mite$baseIngredient().getItems()) {
                 if (base.getItem() instanceof PhantomBladeItem) return 2;
