@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.ItemStack;
@@ -39,6 +40,42 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("modern_ite_crafting")
 @PrefixGameTestTemplate(false)
 public final class BastionEyeGameTests {
+    @GameTest(template = "gear_empty")
+    public static void locatorEyesUseTheNativeOneInFiveShatterRoll(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new net.minecraft.core.BlockPos(1, 3, 1));
+        var drops = new ArrayList<ItemEntity>();
+        Consumer<EntityJoinLevelEvent> capture = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof ItemEntity drop) drops.add(drop);
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, capture);
+        try {
+            for (var item : List.of(Items.ENDER_EYE, ExtremeContent.FORTRESS_EYE.get(), ExtremeContent.BASTION_EYE.get())) {
+                var tested = new java.util.HashSet<Integer>();
+                for (long seed = 0; seed < 64 && tested.size() < 5; seed++) {
+                    int roll = net.minecraft.util.RandomSource.create(seed).nextInt(5);
+                    if (!tested.add(roll)) continue;
+                    var eye = new EyeOfEnder(level, pos.getX(), pos.getY(), pos.getZ());
+                    eye.setItem(new ItemStack(item, 3));
+                    eye.getRandom().setSeed(seed);
+                    eye.signalTo(pos.east(10));
+                    for (int tick = 0; tick < 81; tick++) eye.tick();
+                    h.assertTrue(eye.isRemoved(), "Native eye completed the flight");
+                    h.assertValueEqual(drops.size(), roll == 0 ? 0 : 1, item + " shatters only on roll zero");
+                    if (roll != 0) h.assertTrue(drops.getFirst().getItem().is(item)
+                            && drops.getFirst().getItem().getCount() == 1, "One eye of the original type returns");
+                    drops.forEach(ItemEntity::discard);
+                    drops.clear();
+                }
+                h.assertValueEqual(tested.size(), 5, "Every native outcome tested for " + item);
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(capture);
+            drops.forEach(ItemEntity::discard);
+        }
+        h.succeed();
+    }
+
     @GameTest(template = "gear_empty", batch = "bastion_locator")
     public static void bastionEyeTracksTheNearestUnlockedBastion(GameTestHelper h) throws ReflectiveOperationException {
         var overworld = h.getLevel().getServer().overworld();
@@ -72,6 +109,7 @@ public final class BastionEyeGameTests {
             exploration.observe(player.getUUID(), Metric.NETHER_WALK_CM, Metric.NETHER_WALK_CM.cap());
             exploration.observe(player.getUUID(), Metric.GOLD_ARMOR_CRAFTED, 1);
             R196StructureGeneration.refresh(overworld);
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("NingMeng123"));
             verifyBastionFlight(h, nether, player, stack);
         } finally {
             options.set(worldData, savedOptions);
@@ -110,6 +148,8 @@ public final class BastionEyeGameTests {
             h.assertValueEqual(eyes.size(), 1, "The throw adds exactly one native eye to the Nether");
             var eye = eyes.getFirst();
             h.assertTrue(eye.getItem().is(ExtremeContent.BASTION_EYE.get()), "The native projectile carries the bastion eye");
+            h.assertTrue(eye.getItem().has(net.minecraft.core.component.DataComponents.CUSTOM_NAME),
+                    "The original item's custom components survive the throw");
             var target = placement.getLocatePos(candidate);
             var direction = new Vec3(target.getX() - eye.getX(), 0, target.getZ() - eye.getZ()).normalize();
             eye.tick();

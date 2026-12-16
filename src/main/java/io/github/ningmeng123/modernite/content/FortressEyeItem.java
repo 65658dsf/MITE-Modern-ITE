@@ -37,10 +37,10 @@ public final class FortressEyeItem extends Item {
                 return InteractionResultHolder.fail(stack);
             }
             var eye = new EyeOfEnder(level, player.getX(), player.getEyeY(), player.getZ());
-            eye.setItem(new ItemStack(this));
+            eye.setItem(stack);
             eye.signalTo(target);
             if (!level.addFreshEntity(eye)) return InteractionResultHolder.fail(stack);
-            if (!player.isCreative()) stack.shrink(1);
+            stack.consume(1, player);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
