@@ -405,7 +405,12 @@ public final class MobAbilities {
         if(ZombieLordAbilities.handles(k))ZombieLordAbilities.tick(mob,s,target);
         if(k==EXCHANGER&&target instanceof Player player){
             if(mob.distanceToSqr(target)>1024){mob.setTarget(null);s.stage=0;return;}
-            if(s.stage==0){player.displayClientMessage(Component.literal("[转移骷髅] 你已被注视，3秒后转移"),true);s.stage=1;s.cooldown=61;}
+            if(s.stage==0){
+                Component warning=Component.literal("[转移骷髅] 你已被注视，3秒后转移");
+                player.displayClientMessage(warning,true);
+                player.displayClientMessage(warning,false);
+                s.stage=1;s.cooldown=61;
+            }
             else if(s.stage==1&&s.cooldown==0){boolean fixed=false;for(var worn:player.getArmorSlots())fixed|=enchantment(worn,player,"fixed")>0;
                 if(!fixed){Vec3 at=mob.position();mob.teleportTo(player.getX(),player.getY(),player.getZ());player.teleportTo(at.x,at.y,at.z);}s.stage=2;}
         }

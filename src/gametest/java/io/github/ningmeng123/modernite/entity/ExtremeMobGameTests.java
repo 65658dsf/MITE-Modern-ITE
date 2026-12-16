@@ -70,6 +70,30 @@ public final class ExtremeMobGameTests {
         h.assertTrue(state.extremeMemory().mirrored,"Copy ability ran through the combat tick");h.succeed();
     }
     @GameTest(template="gear_empty")
+    public static void exchangerWarnsOnceInChatAndOnceAboveTheHotbar(GameTestHelper h) {
+        Mob skeleton = mob(h, ExtremeKind.EXCHANGER);
+        class ChatPlayer extends net.minecraft.world.entity.player.Player {
+            final java.util.List<String> chat = new java.util.ArrayList<>();
+            final java.util.List<String> overlay = new java.util.ArrayList<>();
+            ChatPlayer() {
+                super(h.getLevel(), skeleton.blockPosition(), 0F, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "NingMeng123"));
+            }
+            @Override public boolean isCreative() { return false; }
+            @Override public boolean isSpectator() { return false; }
+            @Override public void displayClientMessage(net.minecraft.network.chat.Component text, boolean actionBar) {
+                (actionBar ? overlay : chat).add(text.getString());
+            }
+        }
+        var player = new ChatPlayer();
+        player.moveTo(skeleton.position().add(4, 0, 0));
+        skeleton.setTarget(player);
+        MobAbilities.tick(skeleton, (ExtremeMob)skeleton);
+        MobAbilities.tick(skeleton, (ExtremeMob)skeleton);
+        h.assertTrue(player.chat.equals(java.util.List.of("[转移骷髅] 你已被注视，3秒后转移"))
+                && player.overlay.equals(player.chat), "Both channels receive one warning for the same countdown");
+        h.succeed();
+    }
+    @GameTest(template="gear_empty")
     public static void fixedArmorBlocksTheRealExchangerPositionSwap(GameTestHelper h){
         Mob m=mob(h,ExtremeKind.EXCHANGER);var state=(ExtremeMob)m;var player=h.makeMockPlayer(GameType.SURVIVAL);
         var origin=m.position();player.moveTo(origin.add(4,0,0));var playerOrigin=player.position();
