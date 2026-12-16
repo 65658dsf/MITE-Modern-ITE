@@ -5,6 +5,8 @@ import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.enchantment.ConfiguredEnchantments;
 import io.github.ningmeng123.mite.enchantment.R196EnchantmentCatalog;
 import io.github.ningmeng123.mite.entity.CubeCropBlight;
+import io.github.ningmeng123.mite.entity.SourceVanillaMobLoot;
+import io.github.ningmeng123.mite.phantom.PhantomBladeProjectile;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.progression.EnchantmentSources;
 import io.github.ningmeng123.mite.progression.GearAffixRules;
@@ -211,11 +213,8 @@ public final class ExtremeEnchantments {
             double step=Math.min(IteConfig.number("stepped_mob_damage_progress_max"),IteConfig.number("stepped_mob_damage_factor"));
             if(hits>0&&step>0)event.setAmount(event.getAmount()+(float)(hits*step));
         }
-        if(event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker) {
-            int rank=level(attacker.getMainHandItem(),"crit");
-            if(rank>0&&attacker.getRandom().nextFloat()<Math.min(1D,rank*IteConfig.number("crit_enchantment_chance_boost_per_lvl")/100D))
-                event.setAmount(event.getAmount()*1.5F+(float)(IteConfig.number("crit_enchantment_damage_boost_per_lvl")*rank));
-        }
+        if(event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
+            rollCritical(event, attacker, attacker.getMainHandItem());
         if(event.getEntity() instanceof Player defender && defender.isUsingItem() && guard(defender.getUseItem())
                 && !event.getSource().is(DamageTypeTags.BYPASSES_SHIELD) && event.getSource().getSourcePosition()!=null) {
             Vec3 direction=event.getSource().getSourcePosition().subtract(defender.position()).multiply(1,0,1).normalize();
@@ -224,26 +223,38 @@ public final class ExtremeEnchantments {
                 EquipmentDurability.hurt(defender.getUseItem(),1,defender,defender.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND?EquipmentSlot.MAINHAND:EquipmentSlot.OFFHAND);
             }
         }
-        if(event.getSource().getDirectEntity() instanceof Player attacker && event.getSource().getEntity()==attacker && !immuneConqueror(event.getEntity())) {
-            ItemStack weapon=attacker.getMainHandItem();int rank=level(weapon,"conqueror");
+        var direct = event.getSource().getDirectEntity();
+        if(event.getSource().getEntity() instanceof Player attacker && !immuneConqueror(event.getEntity())
+                && (direct == attacker || direct instanceof PhantomBladeProjectile)) {
+            ItemStack weapon = SourceVanillaMobLoot.lootWeapon(attacker, event.getSource());
+            if (direct instanceof PhantomBladeProjectile) rollCritical(event, attacker, weapon);
+            int rank=level(weapon,"conqueror");
             int hits=event.getEntity().getPersistentData().getInt("modern_ite:conqueror_"+attacker.getUUID());
             double extra=rank*IteConfig.number("conqueror_damage_boost_per_lvl")*hits;
-            if(steppedPlayer(attacker,event.getEntity()))extra+=Math.min(IteConfig.number("stepped_player_damage_progress"),
+            if(direct == attacker && steppedPlayer(attacker,event.getEntity()))extra+=Math.min(IteConfig.number("stepped_player_damage_progress"),
                     hits*(double)Math.max(0,attacker.experienceLevel)*IteConfig.number("stepped_player_damage_increase_per_lvl"));
             if(extra>0)event.setAmount(event.getAmount()+(float)extra);
             var memory=attacker.getPersistentData();
-            if(memory.getLong("modern_ite:critical_tick")==attacker.level().getGameTime() && memory.hasUUID("modern_ite:critical_target")
+            if(direct == attacker && memory.getLong("modern_ite:critical_tick")==attacker.level().getGameTime() && memory.hasUUID("modern_ite:critical_target")
                     && memory.getUUID("modern_ite:critical_target").equals(event.getEntity().getUUID())) {
                 event.setAmount(event.getAmount()+(float)(level(weapon,"crit")*IteConfig.number("crit_enchantment_damage_boost_per_lvl")));memory.remove("modern_ite:critical_target");
             }
         }
     }
+    private static void rollCritical(LivingIncomingDamageEvent event, LivingEntity attacker, ItemStack weapon) {
+        int rank = level(weapon, "crit");
+        if (rank > 0 && attacker.getRandom().nextFloat() < Math.min(1D, rank * IteConfig.number("crit_enchantment_chance_boost_per_lvl") / 100D))
+            event.setAmount(event.getAmount() * 1.5F + (float)(IteConfig.number("crit_enchantment_damage_boost_per_lvl") * rank));
+    }
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event) {
         if(event.getEntity().level().isClientSide||event.getNewDamage()<=0) return;
         if(event.getEntity() instanceof ServerPlayer injured&&injured.isAlive()&&injured.getHealth()<=injured.getMaxHealth()*.3F)activateEmergency(injured);
         if(event.getSource().is(DamageTypes.THORNS)) return;
-        if(event.getSource().getDirectEntity() instanceof Player player && event.getSource().getEntity()==player&&!immuneConqueror(event.getEntity())
-                &&(steppedPlayer(player,event.getEntity())||level(player.getMainHandItem(),"conqueror")>0)) {
+        var direct = event.getSource().getDirectEntity();
+        if(event.getSource().getEntity() instanceof Player player && !immuneConqueror(event.getEntity())
+                && (direct == player || direct instanceof PhantomBladeProjectile)
+                && (direct == player && steppedPlayer(player, event.getEntity())
+                    || level(SourceVanillaMobLoot.lootWeapon(player, event.getSource()), "conqueror") > 0)) {
             var data=event.getEntity().getPersistentData();String key="modern_ite:conqueror_"+player.getUUID();
             data.putInt(key,Math.min(1000000,data.getInt(key)+1));
         }
@@ -299,16 +310,25 @@ public final class ExtremeEnchantments {
     }
     @SubscribeEvent public static void drops(LivingDropsEvent event) {
         if(event.isCanceled()||!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
-        int rank=level(player.getMainHandItem(),"beheading");
+        int rank=level(SourceVanillaMobLoot.lootWeapon(player, event.getSource()),"beheading");
         if(rank<=0||player.getRandom().nextFloat()>=Math.min(1D,IteConfig.number("beheading_chance_boost_per_lvl")*rank)) return;
         LivingEntity target=event.getEntity();
         Item head=target instanceof WitherSkeleton?Items.WITHER_SKELETON_SKULL:target instanceof AbstractSkeleton?Items.SKELETON_SKULL:
             target instanceof Zombie?Items.ZOMBIE_HEAD:target instanceof Creeper?Items.CREEPER_HEAD:target instanceof Player?Items.PLAYER_HEAD:null;
         if(head!=null) event.getDrops().add(new ItemEntity(target.level(),target.getX(),target.getY()+.5,target.getZ(),new ItemStack(head)));
     }
+    // LivingExperienceDropEvent omits the damage source. A blade can kill while its owner holds another item.
+    private static final Map<LivingEntity, EnchantmentSources.Levels> BLADE_EXPERIENCE = new WeakHashMap<>();
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void bladeKill(LivingDeathEvent event) {
+        if (!event.isCanceled() && event.getSource().getDirectEntity() instanceof PhantomBladeProjectile blade)
+            BLADE_EXPERIENCE.put(event.getEntity(), levels(blade.getWeaponItem(), "experience"));
+    }
     @SubscribeEvent public static void experience(LivingExperienceDropEvent event) {
+        var ranks = BLADE_EXPERIENCE.remove(event.getEntity());
         if(event.isCanceled()||event.getAttackingPlayer()==null) return;
-        var ranks=levels(event.getAttackingPlayer().getMainHandItem(),"experience");
+        if (ranks == null) ranks = levels(event.getAttackingPlayer().getMainHandItem(),"experience");
         if(ranks.present()) event.setDroppedExperience((int)Math.min(Integer.MAX_VALUE,event.getDroppedExperience()+EnchantmentSources.number(ranks,rank->1D+rank)));
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent event) {

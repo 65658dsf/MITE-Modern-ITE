@@ -190,6 +190,52 @@ public final class GearInteractionGameTests {
     }
 
     @GameTest(template = "gear_empty")
+    public static void bladeEnchantmentsUseTheFiringCoreForIteDamageAndExperience(GameTestHelper h) {
+        var level = h.getLevel();
+        var owner = player(h, "BladeEnchants");
+        var core = new ItemStack(MitePhantomBlades.get("iron"));
+        var registry = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        for (var entry : Map.of("crit", 5, "conqueror", 2, "experience", 3).entrySet()) {
+            var holder = registry.getHolderOrThrow(ResourceKey.create(Registries.ENCHANTMENT, ExtremeEnchantments.key(entry.getKey())));
+            h.assertTrue(io.github.ningmeng123.mite.enchantment.VanillaTableEnchanting.primaryItem(core, holder)
+                    && io.github.ningmeng123.mite.enchantment.R196BookAnvil.supportsBook(holder, core),
+                    "Blade inherits the sword's ITE enchantment " + entry.getKey());
+            core.enchant(holder, entry.getValue());
+        }
+        owner.getInventory().setItem(3, core);
+        var swarm = MitePhantomBlades.SWARM.get().create(level);
+        swarm.initialize(owner, PhantomBladeSystem.selected(owner));
+        var blade = MitePhantomBlades.PROJECTILE.get().create(level);
+        blade.initialize(swarm, owner);
+        var target = EntityType.ZOMBIE.create(level);
+        target.moveTo(owner.position());
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0D);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100D);
+        target.setHealth(100F);
+        blade.launch(target);
+        owner.getInventory().setItem(3, new ItemStack(MitePhantomBlades.get("iron")));
+        var source = level.damageSources().thrown(blade, owner);
+        target.hurt(source, 1F);
+        h.assertValueEqual(100F - target.getHealth(), 3.5F, "Crit V applies to the launched blade");
+        target.invulnerableTime = 0;
+        target.hurt(source, 1F);
+        h.assertValueEqual(100F - target.getHealth(), 9F, "Conqueror II adds two on the second hit");
+        int[] extra = {-1};
+        Consumer<LivingExperienceDropEvent> capture = event -> {
+            if (event.getEntity() == target) extra[0] = event.getDroppedExperience() - event.getOriginalExperience();
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, LivingExperienceDropEvent.class, capture);
+        try {
+            target.invulnerableTime = 0;
+            target.hurt(source, 1000F);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(capture);
+        }
+        h.assertValueEqual(extra[0], 4, "Experience III uses the blade even after replacing the core");
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
     public static void projectileHitsAndKillsUseTheFiringWeaponAfterSwitchingHands(GameTestHelper h) {
         var level = h.getLevel();
         var owner = player(h, "BowGrowth");
