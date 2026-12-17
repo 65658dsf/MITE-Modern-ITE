@@ -321,7 +321,9 @@ public final class ExtremeMobEvents {
         if(event.getLevel().isClientSide||!(event.getExplosion().getDirectSourceEntity() instanceof Mob mob)||!(mob instanceof ExtremeMob state))return;
         ExtremeKind kind=state.extremeKind();
         if(kind==BLACK_INFERNAL_CREEPER&&mob.getPersistentData().getBoolean("modern_ite:processing_blast")){
-            InfernalExplosionPayload.send((ServerLevel)event.getLevel(),event.getExplosion().center(),InfernalExplosionCalculator.RADIUS*(MobSplitting.isChild(mob)?.5F:1F));
+            // One creeper, one detonation. Its seed also identifies the right cloud during chain reactions.
+            InfernalExplosionPayload.send((ServerLevel)event.getLevel(),event.getExplosion().center(),
+                    InfernalExplosionCalculator.RADIUS*(MobSplitting.isChild(mob)?.5F:1F),mob.getUUID().getLeastSignificantBits());
             return;
         }
         if(kind!=FLASH_CREEPER&&kind!=WITHER_CREEPER)return;

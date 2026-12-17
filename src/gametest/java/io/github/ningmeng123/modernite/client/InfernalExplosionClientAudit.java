@@ -10,12 +10,11 @@ import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
 import io.github.ningmeng123.modernite.entity.ExtremeMob;
 import io.github.ningmeng123.modernite.entity.ExtremeMobs;
+import io.github.ningmeng123.modernite.entity.InfernalExplosionPayload;
 import io.github.ningmeng123.modernite.entity.MobAbilities;
 import io.github.ningmeng123.modernite.world.ExtremeWorldState;
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasionData;
 import java.lang.reflect.Method;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,8 +22,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,9 +31,9 @@ import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,11 +56,12 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 
-/** Native integrated-server detonation and ordinary world-frame particle captures. @author NingMeng123 */
+/** Real integrated-server detonations, observer range and fatal playback. @author NingMeng123 */
 @EventBusSubscriber(modid=ModernIte.MOD_ID,value=Dist.CLIENT)
 public final class InfernalExplosionClientAudit {
-    private enum Phase { TITLE, LOADING, PREPARING, SETTLING, BASELINE, FIRING, OBSERVING, NEAR_PREPARING, NEAR_WARMING, NEAR_CAPTURE, NEAR_RETURNING, CHECKING_DROPS, DONE }
-    private static final int[] SAMPLE_TICKS={5,20,45,80,120,220};
+    private enum Phase { TITLE, LOADING, PREPARING, SETTLING, BASELINE, FIRING, OBSERVING, NEAR_PREPARING, NEAR_WARMING, NEAR_CAPTURE, NEAR_RETURNING, CHECKING_DROPS,
+        OUTSIDE, BOUNDARY, ARMING, FATAL, PLAYBACK, RESULT, RESPAWNING, ORDINARY, DONE }
+    private static final int[] SAMPLE_TICKS={3,20,45,80,120,220};
     private static final double BLAST_X=number("X",300.5),BLAST_Y=number("Y",-60),BLAST_Z=number("Z",.5);
     private static final double CAMERA_X=number("CameraX",BLAST_X),CAMERA_Y=number("CameraY",BLAST_Y+25),CAMERA_Z=number("CameraZ",BLAST_Z+96);
     private static final float CAMERA_YAW=(float)number("CameraYaw",180),CAMERA_PITCH=(float)number("CameraPitch",-3);
@@ -77,6 +75,10 @@ public final class InfernalExplosionClientAudit {
     private static boolean baselineCaptured;
     private static boolean engineCleared;
     private static int nearView=-1,nearTicks;
+    private static int waitTicks, playbackTicks, captures, flashTicks;
+    private static final int[] VICTIM_TICKS={1,4,22,54,82,120,180,250,320};
+    private static boolean boundaryCaptured, holdVerified, resultCaptured;
+    private static long heldSignature;
     private static long lastFrameNanos;
     private static final List<Double> BASELINE_FRAME_MS=new ArrayList<>();
     private static final List<Double> RISING_FRAME_MS=new ArrayList<>();
@@ -97,7 +99,7 @@ public final class InfernalExplosionClientAudit {
                 check(directory.toString().replace('\\','/').contains("/build/verification/"),"Audit requires an isolated game directory under build/verification");
                 REPORT.addProperty("author","NingMeng123");REPORT.addProperty("timestamp",Instant.now().toString());
                 REPORT.addProperty("status","running");REPORT.addProperty("game_directory",directory.toString());
-                REPORT.addProperty("scope","Real black infernal Creeper detonation, client payload reception and screen-space cloud ascent/growth through native world frames");
+                REPORT.addProperty("scope","Real detonations, camera and cloud growth, 1000-block flash boundary, death and respawn");
                 REPORT.addProperty("manual_pixel_review_required",true);REPORT.add("failures",new JsonArray());
                 REPORT.add("cases",new JsonArray());REPORT.addProperty("proof_directory",output().getParent().toString());
                 mc.options.pauseOnLostFocus=false;mc.options.hideGui=true;mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -114,7 +116,10 @@ public final class InfernalExplosionClientAudit {
             check(++elapsed<3600,"Timed out creating or observing the isolated explosion world");
             if(mc.level==null||mc.player==null||mc.getSingleplayerServer()==null||mc.getOverlay()!=null)return;
             check(owned(mc),"Only the newly created disposable audit world may be changed");
-            mc.options.hideGui=true;mc.getToasts().clear();
+            mc.options.hideGui=phase.ordinal()<Phase.ARMING.ordinal();mc.getToasts().clear();
+            if(phase.ordinal()>=Phase.OUTSIDE.ordinal()){
+                verifyImpact(mc);return;
+            }
             float yaw=nearView>=0?135:CAMERA_YAW,pitch=nearView==0?60:nearView==1?-75:CAMERA_PITCH;
             mc.player.setYRot(yaw);mc.player.yRotO=yaw;mc.player.setXRot(pitch);mc.player.xRotO=pitch;
             if(phase==Phase.OBSERVING||phase==Phase.NEAR_PREPARING||phase==Phase.NEAR_WARMING||phase==Phase.NEAR_CAPTURE||phase==Phase.NEAR_RETURNING)cloudTicks++;
@@ -125,12 +130,12 @@ public final class InfernalExplosionClientAudit {
             }else if(phase==Phase.PREPARING&&pending.isDone()){
                 current.add("server_fixture",pending.join());phase=Phase.SETTLING;
             }else if(phase==Phase.SETTLING){
-                if(++settlingTicks>=100&&mc.screen==null){check(InfernalExplosionParticles.activeClouds()==0,"Baseline has no explosion clouds");phase=Phase.BASELINE;}
+                if(++settlingTicks>=100&&mc.screen==null){check(InfernalExplosionEffects.activeClouds()==0,"Baseline has no explosion clouds");phase=Phase.BASELINE;}
             }else if(phase==Phase.BASELINE&&baselineCaptured){
                 pending=onServer(mc,InfernalExplosionClientAudit::detonate);phase=Phase.FIRING;
             }else if(phase==Phase.FIRING){
                 if(pending.isDone()){current.add("server_detonation",pending.join());}
-                if(InfernalExplosionParticles.activeClouds()>0){
+                if(InfernalExplosionEffects.activeClouds()>0){
                     current.addProperty("client_received_cloud",true);
                     cloudTicks=0;phase=Phase.OBSERVING;
                 }
@@ -139,15 +144,21 @@ public final class InfernalExplosionClientAudit {
                 if(cloudTicks>400){
                     check(pending.isDone(),"The actual server explosion completed");
                     check(sampleIndex==SAMPLE_TICKS.length,"All requested explosion phases were captured");
-                    check(InfernalExplosionParticles.activeClouds()==0,"Client cloud emitter expires after its animation");
+                    check(InfernalExplosionEffects.activeClouds()==0,"Client cloud emitter expires after its animation");
                     current.addProperty("cloud_lifecycle_expired",true);current.addProperty("cloud_lifecycle_checked_at_tick",cloudTicks);
                     pending=onServer(mc,InfernalExplosionClientAudit::dropCounts);phase=Phase.CHECKING_DROPS;
                 }
             }else if(phase==Phase.CHECKING_DROPS&&pending.isDone()){
                 JsonObject drops=pending.join();current.add("server_drops_after_animation",drops);
                 assertNoDrops(drops,"The fully processed real explosion must leave no item entities or XP orbs");
-                reportFrameIntervals();current.addProperty("status",current.getAsJsonArray("failures").isEmpty()?"passed":"failed");write();
-                finish(mc);
+                reportFrameIntervals();write();
+                check(InfernalBurst.ready() && InfernalImpact.shader!=null, "Both client shaders loaded");
+                pending=onServer(mc,player->{
+                    InfernalExplosionPayload.send(player.serverLevel(),player.position().add(600,1,800),40,1);
+                    InfernalExplosionPayload.send(player.server.getLevel(net.minecraft.world.level.Level.NETHER),player.position(),40,2);
+                    return new JsonObject();
+                });
+                phase=Phase.OUTSIDE;
             }else if(phase==Phase.NEAR_PREPARING&&pending.isDone()){
                 pending.join();nearTicks=0;phase=Phase.NEAR_WARMING;
             }else if(phase==Phase.NEAR_WARMING&&++nearTicks>=8){
@@ -161,8 +172,23 @@ public final class InfernalExplosionClientAudit {
     @SubscribeEvent public static void frame(RenderFrameEvent.Post event){
         if(!enabled()||phase==Phase.DONE)return;
         Minecraft mc=Minecraft.getInstance();
-        if(mc.level==null||mc.player==null||mc.screen!=null||mc.getOverlay()!=null)return;
+        if(mc.level==null||mc.player==null||mc.getOverlay()!=null)return;
         try{
+            if(phase==Phase.BOUNDARY && InfernalImpact.active() && !boundaryCaptured){
+                heldSignature=signature(mc);
+                mc.player.setXRot(48);mc.player.xRotO=48;
+                captureImpact(mc,"flash-at-1000",true);
+                boundaryCaptured=true;
+            }else if(phase==Phase.BOUNDARY && flashTicks==2 && !holdVerified){
+                check(heldSignature==signature(mc),"The original pose stays frozen while the camera turns");
+                holdVerified=true;
+            }else if(phase==Phase.PLAYBACK && captures<VICTIM_TICKS.length && playbackTicks>=VICTIM_TICKS[captures]){
+                captureImpact(mc,"victim-"+VICTIM_TICKS[captures],false);captures++;
+            }else if(phase==Phase.RESULT && waitTicks>=5 && !resultCaptured){
+                captureImpact(mc,"death-result",false);
+                resultCaptured=true;
+            }
+            if(mc.screen!=null)return;
             recordFrameInterval();
             if(phase==Phase.BASELINE&&!baselineCaptured){
                 baseline=Screenshot.takeScreenshot(mc.getMainRenderTarget());
@@ -173,8 +199,8 @@ public final class InfernalExplosionClientAudit {
                 try(NativeImage pixels=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
                     Path screenshot=sampleFolder().resolve("mushroom-cloud-"+SAMPLE_TICKS[sampleIndex]+"ticks.png");pixels.writeToFile(screenshot);
                     JsonObject facts=measure(pixels);facts.addProperty("client_ticks_since_cloud_received",cloudTicks);
-                    facts.addProperty("screenshot",screenshot.toString());facts.addProperty("active_clouds",InfernalExplosionParticles.activeClouds());
-                    facts.add("particle_batches",particleCounts());
+                    facts.addProperty("screenshot",screenshot.toString());facts.addProperty("active_clouds",InfernalExplosionEffects.activeClouds());
+                    facts.add("volume",volumeState());
                     current.getAsJsonArray("samples").add(facts);
                     if(SAMPLE_TICKS[sampleIndex]==120){
                         try{
@@ -184,7 +210,7 @@ public final class InfernalExplosionClientAudit {
                         }catch(IllegalStateException failure){recordCaseFailure(failure);}
                     }
                     if(SAMPLE_TICKS[sampleIndex]==80&&!engineCleared){clearParticleEngine(mc);engineCleared=true;}
-                    if(SAMPLE_TICKS[sampleIndex]==120)check(InfernalExplosionParticles.activeClouds()>0,"The cloud remains active after mid-animation native particle clearing");
+                    if(SAMPLE_TICKS[sampleIndex]==120)check(InfernalExplosionEffects.activeClouds()>0,"The cloud remains active after mid-animation native particle clearing");
                     sampleIndex++;write();
                     if(sampleIndex==SAMPLE_TICKS.length){
                         nearView=0;pending=onServer(mc,player->nearCamera(player,0));phase=Phase.NEAR_PREPARING;
@@ -203,25 +229,128 @@ public final class InfernalExplosionClientAudit {
         current.addProperty("status","running");current.add("samples",new JsonArray());current.add("near_views",new JsonArray());current.add("failures",new JsonArray());
         REPORT.getAsJsonArray("cases").add(current);
     }
+    private static long signature(Minecraft mc){
+        long signature=1;
+        try(NativeImage image=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
+            for(int y=0;y<image.getHeight();y+=13)for(int x=0;x<image.getWidth();x+=13)
+                signature=31*signature+image.getPixelRGBA(x,y);
+        }
+        return signature;
+    }
+    private static void captureImpact(Minecraft mc,String name,boolean monochrome) throws Exception{
+        try(NativeImage pixels=Screenshot.takeScreenshot(mc.getMainRenderTarget())){
+            pixels.writeToFile(sampleFolder().resolve(name+".png"));
+            if(!monochrome)return;
+            int dark=0,white=0,total=0;
+            for(int y=0;y<pixels.getHeight();y+=5)for(int x=0;x<pixels.getWidth();x+=5){
+                int pixel=pixels.getPixelRGBA(x,y);
+                int r=pixel&255,g=(pixel>>>8)&255,b=(pixel>>>16)&255;
+                if(Math.max(r,Math.max(g,b))<20)dark++;
+                if(Math.min(r,Math.min(g,b))>235)white++;
+                total++;
+            }
+            check(dark>total*.04&&white>total*.04&&dark+white>total*.91,"Actual frame has black and white silhouettes");
+            current.addProperty("monochrome_fraction",(dark+white)/(double)total);
+        }
+    }
+
+    private static void verifyImpact(Minecraft mc) throws Exception {
+        if(!pending.isDone())return;
+        pending.join();
+        waitTicks++;
+        switch(phase){
+            case OUTSIDE -> {
+                check(!InfernalImpact.active()&&InfernalExplosionEffects.activeClouds()==0,"No cross-dimension or out-of-range flash");
+                if(waitTicks<12)return;
+                current.addProperty("outside_3d_boundary_and_other_dimension_ignored",true);
+                pending=onServer(mc,player->{
+                    InfernalExplosionPayload.send(player.serverLevel(),player.position().add(600,0,800),40,3);
+                    return new JsonObject();
+                });
+                phase=Phase.BOUNDARY;waitTicks=0;
+            }
+            case BOUNDARY -> {
+                check(InfernalExplosionEffects.activeClouds()==0,"No distant world volume");
+                if(InfernalImpact.active())flashTicks++;
+                if(waitTicks<67)return;
+                check(boundaryCaptured && holdVerified && !InfernalImpact.active(),"Distant impact poses held and released");
+                check(Math.abs(flashTicks-60)<=1,"Three seconds of impact frames at 20 ticks per second, actual ticks "+flashTicks);
+                current.addProperty("observer_flash_ticks",flashTicks);
+                current.addProperty("frame_hold_verified",true);
+                current.addProperty("flash_only_at_1000",true);
+                pending=onServer(mc,player->{
+                    player.setGameMode(GameType.SURVIVAL);player.setInvulnerable(false);player.setNoGravity(false);
+                    player.getAbilities().invulnerable=false;player.removeAllEffects();player.getInventory().clearContent();
+                    player.connection.teleport(BLAST_X,BLAST_Y-3,BLAST_Z+3,0,60);
+                    return new JsonObject();
+                });
+                phase=Phase.ARMING;waitTicks=0;
+            }
+            case ARMING -> {
+                if(waitTicks<35)return;
+                pending=onServer(mc,player->{
+                    player.invulnerableTime=0;player.setHealth(1);
+                    var facts=detonate(player);
+                    check(player.isDeadOrDying(),"The actual blast killed the local server player");
+                    return facts;
+                });
+                phase=Phase.FATAL;waitTicks=0;
+            }
+            case FATAL -> {
+                check(!(mc.screen instanceof DeathScreen),"The native result must not appear at impact");
+                if(!(mc.screen instanceof InfernalDeathView)){
+                    check(waitTicks<30,"Missing fatal shot");return;
+                }
+                current.add("fatal_detonation",pending.join());phase=Phase.PLAYBACK;
+            }
+            case PLAYBACK -> {
+                playbackTicks++;
+                if(mc.screen instanceof DeathScreen){
+                    check(playbackTicks>=355 && playbackTicks<=363,"Result opens at the end of the selected cloud");
+                    check(captures==VICTIM_TICKS.length && InfernalExplosionEffects.activeClouds()==0,"Full fatal sequence captured");
+                    current.addProperty("ticks_before_death_screen",playbackTicks);
+                    phase=Phase.RESULT;waitTicks=0;write();return;
+                }
+                check(mc.screen instanceof InfernalDeathView && playbackTicks<365,"Only the cinematic is visible until the effect ends");
+            }
+            case RESULT -> {
+                if(waitTicks<25)return;
+                check(resultCaptured && mc.screen instanceof DeathScreen,"Vanilla death result retained");
+                mc.player.respawn();phase=Phase.RESPAWNING;waitTicks=0;
+            }
+            case RESPAWNING -> {
+                if(!mc.player.isAlive()||mc.screen!=null||waitTicks<65)return;
+                pending=onServer(mc,player->{
+                    InfernalExplosionPayload.send(player.serverLevel(),player.position().add(0,0,60),40,4);
+                    player.kill();return new JsonObject();
+                });
+                phase=Phase.ORDINARY;waitTicks=0;
+            }
+            case ORDINARY -> {
+                check(!(mc.screen instanceof InfernalDeathView),"A nearby blast cannot delay an unrelated death");
+                if(!(mc.screen instanceof DeathScreen)){
+                    check(waitTicks<25,"Missing ordinary death screen");return;
+                }
+                check(InfernalExplosionEffects.activeClouds()>0,"A separate cloud was playing during ordinary death");
+                current.addProperty("normal_respawn_and_unrelated_death",true);
+                finish(mc);
+            }
+            default -> throw new IllegalStateException("Unexpected impact phase "+phase);
+        }
+    }
     private static Path sampleFolder(){return output().getParent().resolve("far-origin");}
     private static double number(String key,double fallback){
         double value=Double.parseDouble(System.getProperty("modern_ite.infernalExplosionAudit"+key,Double.toString(fallback)));
         if(!Double.isFinite(value))throw new IllegalArgumentException("Non-finite infernal explosion audit coordinate: "+key);
         return value;
     }
-    private static boolean engineContains(Minecraft mc,Particle particle) throws ReflectiveOperationException{
-        Field active=ParticleEngine.class.getDeclaredField("particles");active.setAccessible(true);
-        for(Object queue:((Map<?,?>)active.get(mc.particleEngine)).values())if(queue instanceof Collection<?> values&&values.contains(particle))return true;
-        Field pending=ParticleEngine.class.getDeclaredField("particlesToAdd");pending.setAccessible(true);
-        return ((Collection<?>)pending.get(mc.particleEngine)).contains(particle);
-    }
     private static void clearParticleEngine(Minecraft mc) throws ReflectiveOperationException{
         JsonObject facts=new JsonObject();facts.addProperty("invoked_after_cloud_tick",cloudTicks);
         facts.addProperty("operation","Native ParticleEngine.clearParticles(), the same queue-clearing operation used during resource reload");
-        facts.add("before",particleCounts());
+        facts.add("before",volumeState());
         Method clear=ParticleEngine.class.getDeclaredMethod("clearParticles");clear.setAccessible(true);clear.invoke(mc.particleEngine);
-        facts.add("after",particleCounts());current.add("mid_animation_particle_engine_clear",facts);
-        check(InfernalExplosionParticles.activeClouds()>0,"The native particle queue clear occurs during active cloud playback");
+        facts.add("after",volumeState());current.add("mid_animation_particle_engine_clear",facts);
+        check(InfernalExplosionEffects.activeClouds()>0,"The native particle queue clear occurs during active cloud playback");
     }
     private static JsonObject nearCamera(ServerPlayer player,int direction){
         if(direction==2)player.connection.teleport(CAMERA_X,CAMERA_Y,CAMERA_Z,CAMERA_YAW,CAMERA_PITCH);
@@ -235,7 +364,7 @@ public final class InfernalExplosionClientAudit {
             Path screenshot=sampleFolder().resolve(name+".png");pixels.writeToFile(screenshot);
             JsonObject facts=measure(pixels);facts.addProperty("view",name);facts.addProperty("screenshot",screenshot.toString());
             facts.addProperty("cloud_tick",cloudTicks);facts.addProperty("camera_x",mc.player.getX());facts.addProperty("camera_y",mc.player.getY());facts.addProperty("camera_z",mc.player.getZ());
-            facts.addProperty("yaw",mc.player.getYRot());facts.addProperty("pitch",mc.player.getXRot());facts.add("particle_batches",particleCounts());
+            facts.addProperty("yaw",mc.player.getYRot());facts.addProperty("pitch",mc.player.getXRot());facts.add("volume",volumeState());
             current.getAsJsonArray("near_views").add(facts);
         }
         if(nearView==0){nearView=1;pending=onServer(mc,player->nearCamera(player,1));phase=Phase.NEAR_PREPARING;}
@@ -272,7 +401,8 @@ public final class InfernalExplosionClientAudit {
     private static JsonObject detonate(ServerPlayer player){
         var level=player.serverLevel();Creeper creeper=(Creeper)ExtremeMobs.type(ExtremeKind.BLACK_INFERNAL_CREEPER).create(level);
         check(creeper!=null,"Create the real black infernal Creeper");
-        MobAbilities.initialize(creeper,(ExtremeMob)creeper);creeper.setNoAi(true);creeper.moveTo(BLAST_X,BLAST_Y,BLAST_Z,0,0);
+        MobAbilities.initialize(creeper,(ExtremeMob)creeper);creeper.setNoAi(true);
+        creeper.moveTo(BLAST_X,player.isSpectator()?BLAST_Y:BLAST_Y-3,BLAST_Z,0,0);
         check(level.addFreshEntity(creeper),"The real creeper enters the integrated server level");
         AtomicReference<Float> radius=new AtomicReference<>();
         Consumer<ExplosionEvent.Detonate> listener=event->{if(event.getExplosion().getDirectSourceEntity()==creeper)radius.set(event.getExplosion().radius());};
@@ -285,7 +415,8 @@ public final class InfernalExplosionClientAudit {
         JsonObject facts=new JsonObject();facts.addProperty("actual_explosion_power",radius.get());
         facts.addProperty("actual_detonation_observed",true);facts.addProperty("native_creeper_removed",creeper.isRemoved());
         JsonObject drops=dropCounts(player);facts.add("drops_immediately_after_detonation",drops);
-        assertNoDrops(drops,"The real detonation must not immediately spawn items or XP");return facts;
+        if(player.isSpectator())assertNoDrops(drops,"The real detonation must not immediately spawn items or XP");
+        return facts;
     }
     private static JsonObject dropCounts(ServerPlayer player){
         var level=player.serverLevel();AABB region=new AABB(BLAST_X-64,BLAST_Y-64,BLAST_Z-64,BLAST_X+64,BLAST_Y+64,BLAST_Z+64);
@@ -297,29 +428,11 @@ public final class InfernalExplosionClientAudit {
     private static void assertNoDrops(JsonObject facts,String message){
         check(facts.get("item_entities").getAsInt()==0&&facts.get("xp_orbs").getAsInt()==0,message+": "+facts);
     }
-    private static JsonObject particleCounts() throws ReflectiveOperationException{
-        Field cloudsField=InfernalExplosionParticles.class.getDeclaredField("CLOUDS");cloudsField.setAccessible(true);
-        List<?> clouds=(List<?>)cloudsField.get(null);int tracked=0,alive=0;
-        for(Object cloud:clouds){
-            Field puffsField=cloud.getClass().getDeclaredField("puffs");puffsField.setAccessible(true);
-            List<?> puffs=(List<?>)puffsField.get(cloud);tracked+=puffs.size();
-            for(Object puff:puffs)if(puff instanceof Particle particle&&particle.isAlive())alive++;
-        }
-        int batches=0;Particle batch=null;
-        for(Field field:InfernalExplosionParticles.class.getDeclaredFields()){
-            if(!Modifier.isStatic(field.getModifiers())||!(field.getName().equals("batch")||field.getType().getSimpleName().contains("Batch")))continue;
-            field.setAccessible(true);Object value=field.get(null);
-            if(value!=null&&(!(value instanceof Particle particle)||particle.isAlive()))batches++;
-            if(value instanceof Particle particle)batch=particle;
-        }
-        JsonObject facts=new JsonObject();facts.addProperty("tracked_child_particles",tracked);
-        facts.addProperty("alive_child_particles",alive);facts.addProperty("active_batches",batches);
-        if(batch!=null){
-            var position=batch.getPos();facts.addProperty("batch_x",position.x);facts.addProperty("batch_y",position.y);facts.addProperty("batch_z",position.z);
-            facts.addProperty("batch_distance_to_camera",position.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
-            facts.addProperty("render_bounding_box",batch.getRenderBoundingBox(0).toString());
-            facts.addProperty("engine_contains_batch",engineContains(Minecraft.getInstance(),batch));
-        }
+    private static JsonObject volumeState(){
+        JsonObject facts=new JsonObject();
+        facts.addProperty("active_clouds", InfernalExplosionEffects.activeClouds());
+        facts.addProperty("volume_shader", InfernalBurst.ready());
+        facts.addProperty("impact_shader", InfernalImpact.shader != null);
         return facts;
     }
     private static void recordFrameInterval(){
@@ -352,11 +465,16 @@ public final class InfernalExplosionClientAudit {
     }
     private static JsonObject measure(NativeImage pixels){
         int changed=0,warm=0,minX=pixels.getWidth(),maxX=-1,minY=pixels.getHeight(),maxY=-1;
+        int[] columns=new int[pixels.getWidth()],rows=new int[pixels.getHeight()];
         for(int y=0;y<pixels.getHeight();y++)for(int x=0;x<pixels.getWidth();x++){
             int rgba=pixels.getPixelRGBA(x,y),r=rgba&255,g=(rgba>>>8)&255,b=(rgba>>>16)&255;
             if(baseline!=null&&baseline.getWidth()==pixels.getWidth()&&baseline.getHeight()==pixels.getHeight()&&rgba!=baseline.getPixelRGBA(x,y))changed++;
-            if(r>150&&g>75&&g<r*1.05&&b<125&&r>b*1.35){warm++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+            if(r>150&&g>75&&g<r*1.05&&b<125&&r>b*1.35){warm++;columns[x]++;rows[y]++;}
         }
+        // Measure the body of the fire. Individual ejected sparks can cross the entire frame.
+        int support=Math.max(5, pixels.getHeight()/60);
+        for(int x=0;x<columns.length;x++)if(columns[x]>=support){minX=Math.min(minX,x);maxX=x;}
+        for(int y=0;y<rows.length;y++)if(rows[y]>=support){minY=Math.min(minY,y);maxY=y;}
         JsonObject facts=new JsonObject();facts.addProperty("frame_width",pixels.getWidth());facts.addProperty("frame_height",pixels.getHeight());
         facts.addProperty("changed_pixels",changed);facts.addProperty("warm_pixels",warm);
         facts.addProperty("warm_min_x",maxX<0?-1:minX);facts.addProperty("warm_max_x",maxX);
@@ -405,7 +523,9 @@ public final class InfernalExplosionClientAudit {
     }
     private static void finish(Minecraft mc){
         if(phase==Phase.DONE)return;phase=Phase.DONE;
-        REPORT.addProperty("status",REPORT.has("failures")&&!REPORT.getAsJsonArray("failures").isEmpty()?"failed":"passed");
+        String status=REPORT.has("failures")&&!REPORT.getAsJsonArray("failures").isEmpty()?"failed":"passed";
+        REPORT.addProperty("status",status);
+        if(current!=null)current.addProperty("status",status);
         boolean safe=owned(mc);REPORT.addProperty("safe_client_shutdown_requested",safe);reportFrameIntervals();write();
         if(baseline!=null){baseline.close();baseline=null;}if(safe)mc.stop();
     }
