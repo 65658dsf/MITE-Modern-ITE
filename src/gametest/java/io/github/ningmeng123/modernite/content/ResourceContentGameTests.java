@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.entity.MobEquipmentDrops;
 import io.github.ningmeng123.mite.furnace.FurnaceThermalController;
 import io.github.ningmeng123.mite.registry.MiteFurnaces;
 import io.github.ningmeng123.mite.registry.MiteTools;
+import io.github.ningmeng123.mite.survival.PlacementCosts;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
 import io.github.ningmeng123.modernite.entity.ExtremeMob;
@@ -27,6 +28,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -64,6 +66,19 @@ public final class ResourceContentGameTests {
         return item;
     }
     private static ItemStack stack(String id) { return new ItemStack(item(id)); }
+
+    @GameTest(template="gear_empty")
+    public static void mapleAndGemSettingUseTaggedSourcePlacementPrices(GameTestHelper h) {
+        var pos = h.absolutePos(new BlockPos(1, 1, 1));
+        var expected = Map.of("maple_log", 1.2F, "maple_planks", .8F, "maple_stairs", .8F, "maple_slab", .4F,
+                "gem_setting", 1.6F, "vibranium_furnace", 8F, "nether_adamantium_ore", 4F);
+        expected.forEach((name, cost) -> {
+            var block = (BlockItem)item("modern_ite:" + name);
+            h.assertValueEqual(PlacementCosts.exhaustion(block, h.getLevel(), pos), cost, "Placement cost for " + name);
+        });
+        h.succeed();
+    }
+
     private static void craft(GameTestHelper h, String recipe, String result, int count, String[] pattern, Map<Character,String> keys) {
         var ingredients = new ArrayList<ItemStack>();
         for (String row : pattern) for (char cell : row.toCharArray()) ingredients.add(cell == ' ' ? ItemStack.EMPTY : stack(keys.get(cell)));
