@@ -8,7 +8,9 @@ import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeLifeEvents;
 import io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
+import io.github.ningmeng123.modernite.entity.ExtremeMob;
 import io.github.ningmeng123.modernite.entity.ExtremeMobs;
+import io.github.ningmeng123.modernite.entity.InfernalFireball;
 import io.github.ningmeng123.modernite.entity.MobAbilities;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -26,6 +28,7 @@ import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -42,6 +45,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -93,6 +97,47 @@ public final class LegacyMechanicsGameTests {
             level.setDayTime(time);
             zombie.discard();
         }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void ghastZombieBroadcastsNativeWarningBeforeEachVolley(GameTestHelper h) {
+        var level = h.getLevel();
+        var zombie = ExtremeMobs.type(ExtremeKind.ZOMBIE_GHAST).create(level);
+        var abilities = (ExtremeMob)zombie;
+        try (Session target = new Session(h); var shots = new JoinedEntities<>(level, InfernalFireball.class)) {
+            zombie.moveTo(target.player.position().add(3, 0, 0));
+            zombie.setTarget(target.player);
+            var sounds = new ArrayList<Integer>();
+            for (int tick = 0; tick < 130; tick++) {
+                if (tick == 70) zombie.setSilent(true);
+                MobAbilities.tick(zombie, abilities);
+                sounds.addAll(target.levelEvents(zombie.blockPosition()));
+                if (tick == 0) h.assertTrue(sounds.equals(List.of(LevelEvent.SOUND_GHAST_WARNING)) && shots.live().isEmpty(),
+                        "Players hear the ghast warning before the projectile launches");
+                if (tick == 9) h.assertTrue(shots.live().size() == 1 && sounds.size() == 2, "Launch follows the warning");
+            }
+            h.assertValueEqual(shots.live().size(), 3, "The silent third volley retains the sixty-tick cadence");
+            h.assertValueEqual(sounds, List.of(LevelEvent.SOUND_GHAST_WARNING, LevelEvent.SOUND_GHAST_FIREBALL,
+                    LevelEvent.SOUND_GHAST_WARNING, LevelEvent.SOUND_GHAST_FIREBALL), "One pair per audible volley");
+        } finally { zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void ghastZombieMeleeAndVolleyShareOneCry(GameTestHelper h) {
+        var zombie = ExtremeMobs.type(ExtremeKind.ZOMBIE_GHAST).create(h.getLevel());
+        var abilities = (ExtremeMob)zombie;
+        try (Session target = new Session(h)) {
+            zombie.moveTo(target.player.position().add(1, 0, 0));
+            MobAbilities.initialize(zombie, abilities);
+            h.assertTrue(zombie.doHurtTarget(target.player), "The close-range attack lands");
+            h.assertValueEqual(target.levelEvents(zombie.blockPosition()), List.of(LevelEvent.SOUND_GHAST_WARNING),
+                    "A first melee hit immediately plays the ghast cry");
+            zombie.setTarget(target.player);
+            MobAbilities.tick(zombie, abilities);
+            h.assertTrue(target.levelEvents(zombie.blockPosition()).isEmpty(), "Starting a volley does not double the cry");
+        } finally { zombie.discard(); }
         h.succeed();
     }
 
@@ -356,6 +401,17 @@ public final class LegacyMechanicsGameTests {
             player.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2,3,3))));player.setNoGravity(true);player.setOnGround(true);
             player.getInventory().clearContent();player.removeAllEffects();
             for(int tick=0;tick<61;tick++)player.tick();player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);player.setHealth(1000);player.invulnerableTime=0;
+        }
+        List<Integer> levelEvents(BlockPos pos) {
+            channel.runPendingTasks();
+            channel.flushOutbound();
+            var events = new ArrayList<Integer>();
+            Object packet;
+            while ((packet = channel.readOutbound()) != null) {
+                if (packet instanceof ClientboundLevelEventPacket sound && sound.getPos().equals(pos))
+                    events.add(sound.getType());
+            }
+            return events;
         }
         @Override public void close(){player.getInventory().clearContent();player.server.getPlayerList().remove(player);channel.finishAndReleaseAll();}
     }

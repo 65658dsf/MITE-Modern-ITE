@@ -33,7 +33,7 @@
 | miner_zombie | 矿工僵尸 | EntityMinerZombie | 自然；33 天起，主世界/地底 | 振金效率 X 镐、真实挖掘阶段耗时÷4.8、免缴械 |
 | zombie_chaos | 混乱僵尸 | EntityZombieChaos | 自然；通用维度 | 5% 可见度、命中混乱 200 tick |
 | zombie_fly_away | 大力士僵尸 | EntityZombieFlyAway | 自然；通用维度 | 双手保持空手、允许正常生成及拾取护甲；低基础攻击、有效近战命中上升约15格，与击飞骷髅同高，快落及金心不再漏飞、水平分离0.25、铁傀儡双臂上挑动画、速度 II |
-| zombie_ghast | 恶魂僵尸 | EntityZombieGhast | 自然；33 天起 | 迷你恶魂头及触须、发射时恶魂嘶叫、64 格预测 NB 火球，下界五连发 |
+| zombie_ghast | 恶魂僵尸 | EntityZombieGhast | 自然；33 天起 | 近战命中和火球蓄力时发出恶魂叫声，9 tick 后播放发射声。火球射程 64 格，下界五连发共用一次预警 |
 | zombie_jump | 倒立僵尸 | EntityZombieJump | 自然；通用维度 | 倒立渲染、命中颠倒 120 tick、专属生命曲线 |
 | zombie_knockback | 击退僵尸 | EntityZombieKnockback | 自然；通用维度 | 成功近战命中追加背离攻击者的水平击退3.2，纵向沿用普通受击／跳跃／下落速度、速度增益 |
 | zombie_invisible_look_up | 仰头僵尸 | EntityZombieInvisibleLookUp | 自然；通用维度 | 5% 可见度，命中后持续向上拉动视角 200 tick，玩家仍可向下拉动视角 |

@@ -38,6 +38,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.*;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.phys.Vec3;
 import static io.github.ningmeng123.modernite.entity.ExtremeKind.*;
 
@@ -45,6 +46,8 @@ import static io.github.ningmeng123.modernite.entity.ExtremeKind.*;
 public final class MobAbilities {
     public static final float MIMIC_HEALTH=10F;
     private static final double DARK_GOLEM_LAUNCH_SPEED=15;
+    private static final int GHAST_WARNING_TICKS = 9;
+    private static final int GHAST_VOLLEY_INTERVAL = 60;
     // Rises 15 blocks with vanilla air gravity (.08) and drag (.98F), even when hit while falling.
     private static final double MELEE_LAUNCH_SPEED=1.6929821475097433;
     private MobAbilities(){}
@@ -396,6 +399,7 @@ public final class MobAbilities {
         if(k==PHASE_CREEPER){if(s.clock%100==0&&s.phaseCharges<s.phaseMaximum)s.phaseCharges++;if(target!=null&&s.clock%10==0&&mob.getRandom().nextInt(3)==0&&mob.distanceToSqr(target)>9)teleportNear(mob,target);}
         if(k==ANNIHILATION_SKELETON&&s.stage>0&&++s.summons>=IteConfig.integer("Entities.annihilation_skeleton_despawn_time")){mob.spawnAnim();mob.discard();return;}
         if(IteReferenceSpawns.enabled()&&k==WANDERING_WITCH)referenceWanderingTick(mob,s);
+        if (k == ZOMBIE_GHAST) ghastAttack(level, mob, s, target);
         if(target==null||!target.isAlive()){
             // Target goals can clear or reacquire an opponent between two ordinary AI ticks.
             // Losing that pointer must respect the same ten-second grace as leaving melee range.
@@ -418,7 +422,6 @@ public final class MobAbilities {
         if(k==DRAGON_ZOMBIE&&s.clock%20==0)for(var zombie:level.getEntitiesOfClass(Zombie.class,mob.getBoundingBox().inflate(16,8,16),z->z!=mob)){zombie.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST,40));zombie.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,40));}
         if(k==DRAGON_ZOMBIE&&s.cooldown==0&&mob.distanceToSqr(target)<=36&&mob.getSensing().hasLineOfSight(target)){dragonBreath(mob,target);s.cooldown=100;}
         if(k==FISHING_ROD_ZOMBIE&&s.clock%20==0&&mob.distanceToSqr(target)<=225&&mob.getSensing().hasLineOfSight(target))effect(target,"big_head",100,0);
-        if(k==ZOMBIE_GHAST&&mob.distanceToSqr(target)<=4096&&mob.getSensing().hasLineOfSight(target)&&s.cooldown==0){mob.playSound(SoundEvents.GHAST_WARN,1.5F,1F);mob.playSound(SoundEvents.GHAST_SHOOT,1F,1F);for(int i=0;i<(level.dimension()==Level.NETHER?5:1);i++)InfernalFireball.shoot(mob,target,false,level.dimension()==Level.NETHER?1.5:0);s.cooldown=60;}
         if(k==ZOMBIE_DOOR){
             if(!s.exchangerTried){s.exchangerTried=true;if(mob.getRandom().nextInt(10)==0)summon(mob,EXCHANGER,1);}
             if(s.cooldown==0&&s.summons<10){summonZombie(mob,1);s.summons++;s.cooldown=200;}
@@ -476,6 +479,32 @@ public final class MobAbilities {
         for(var p:player.getActiveEffects())mob.addEffect(new MobEffectInstance(p));configureGoals(mob,((ExtremeMob)mob).extremeKind());
     }
     public static void startCaller(Mob mob,MobMemory s){if(s.stage!=0)return;s.stage=1;s.clock=0;summonZombie(mob,4);}
+    private static void ghastWarning(Mob mob, MobMemory state) {
+        // A melee hit can coincide with the start of a volley. Share one cry during the wind-up.
+        if (mob.isSilent() || state.supportCooldown > 0) return;
+        mob.level().levelEvent(null, LevelEvent.SOUND_GHAST_WARNING, mob.blockPosition(), 0);
+        state.supportCooldown = GHAST_WARNING_TICKS + 1;
+    }
+
+    /** Match the native ghast's warning and launch events, once per volley even in the Nether. */
+    private static void ghastAttack(ServerLevel level, Mob mob, MobMemory state, LivingEntity target) {
+        if (state.cooldown > 0) return;
+        if (target == null || !target.isAlive() || mob.distanceToSqr(target) > 4096 || !mob.getSensing().hasLineOfSight(target)) {
+            state.stage = 0;
+            return;
+        }
+        if (state.stage == 0) {
+            ghastWarning(mob, state);
+            state.stage = GHAST_WARNING_TICKS;
+            return;
+        }
+        if (--state.stage > 0) return;
+        if (!mob.isSilent()) level.levelEvent(null, LevelEvent.SOUND_GHAST_FIREBALL, mob.blockPosition(), 0);
+        boolean nether = level.dimension() == Level.NETHER;
+        for (int i = 0; i < (nether ? 5 : 1); i++) InfernalFireball.shoot(mob, target, false, nether ? 1.5 : 0);
+        state.cooldown = GHAST_VOLLEY_INTERVAL - GHAST_WARNING_TICKS;
+    }
+
     public static void dragonBreath(Mob mob,LivingEntity target){
         if(!(mob.level() instanceof ServerLevel level))return;
         Vec3 mouth=mob.getEyePosition(),end=target.position();
@@ -724,8 +753,13 @@ public final class MobAbilities {
     }
     /** Apply after native hurt, weapon knockback and iron-golem lift have all finished. */
     public static void afterMeleeHit(Mob mob,ExtremeMob state,LivingEntity target){
-        if(mob.level().isClientSide||!target.isAlive())return;
+        if(mob.level().isClientSide)return;
         var kind=state.extremeKind();
+        if (kind == ZOMBIE_GHAST) {
+            ghastWarning(mob, state.extremeMemory());
+            return;
+        }
+        if (!target.isAlive()) return;
         if(kind==SKELETON_KNOCKBACK||kind==ZOMBIE_FLY_AWAY){
             Vec3 velocity=target.getDeltaMovement();
             if(kind==ZOMBIE_FLY_AWAY){
