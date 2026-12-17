@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.entity;
 
 import com.mojang.authlib.GameProfile;
+import io.github.ningmeng123.mite.api.ResourcePreviews;
 import io.github.ningmeng123.mite.config.MiteConfig;
 import io.github.ningmeng123.mite.entity.HostileIdleDespawn;
 import io.github.ningmeng123.mite.entity.MonsterDayScaling;
@@ -74,6 +75,58 @@ public final class ExtremeDeathAndExplosionGameTests {
             if(player.getRandom().nextInt(20)==roll){player.getRandom().setSeed(seed);return;}
         }
         throw new IllegalStateException("No deterministic player random seed for mimic roll "+roll);
+    }
+
+    @GameTest(template="gear_empty")
+    public static void exchangerAndDragonRewardsAreGuaranteedOnceAndMatchThePreview(GameTestHelper h) {
+        var level = h.getLevel();
+        for (var kind : List.of(ExtremeKind.EXCHANGER, ExtremeKind.DRAGON_ZOMBIE)) {
+            var monster = mob(h, kind);
+            var reward = kind == ExtremeKind.EXCHANGER ? Items.ENDER_PEARL : ExtremeContent.YELLOW_HEART.get();
+            var preview = new ArrayList<ResourcePreviews.Drop>();
+            ExtremeResourcePreviews.INSTANCE.mobDrops(monster, preview::add);
+            var rows = preview.stream().filter(row -> row.item() == reward).toList();
+            h.assertTrue(rows.size() == 1 && rows.getFirst().min() == 1 && rows.getFirst().max() == 1
+                    && rows.getFirst().chance() == 1F && !rows.getFirst().playerKill(), "One guaranteed reward in the preview");
+            var player = h.makeMockPlayer(GameType.SURVIVAL);
+            player.setPos(monster.position().add(1, 0, 0));
+            var playerHit = level.damageSources().playerAttack(player);
+            assertReward(h, kind, playerHit, 0F, reward);
+            assertReward(h, kind, level.damageSources().generic(), 0F, reward);
+            if (kind == ExtremeKind.EXCHANGER) assertReward(h, kind, playerHit, 2F, reward);
+            var loot = level.getGameRules().getRule(GameRules.RULE_DOMOBLOOT);
+            boolean previous = loot.get();
+            try {
+                loot.set(false, level.getServer());
+                var drops = new ArrayList<ItemEntity>();
+                ExtremeMobEvents.drops(new LivingDropsEvent(monster, level.damageSources().generic(), drops, false));
+                h.assertTrue(drops.isEmpty(), "Disabling mob loot also disables the new rewards");
+            } finally {
+                loot.set(previous, level.getServer());
+                monster.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    private static void assertReward(GameTestHelper h, ExtremeKind kind, DamageSource source, float handChance,
+                                     net.minecraft.world.item.Item reward) {
+        var monster = mob(h, kind);
+        monster.setDropChance(EquipmentSlot.MAINHAND, handChance);
+        var drops = new ArrayList<ItemEntity>();
+        Consumer<EntityJoinLevelEvent> record = event -> {
+            if (event.getLevel() == h.getLevel() && event.getEntity() instanceof ItemEntity drop) drops.add(drop);
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EntityJoinLevelEvent.class, record);
+        try {
+            h.assertTrue(monster.hurt(source, Float.MAX_VALUE) && !monster.isAlive(), "Lethal hit for " + kind);
+            h.assertValueEqual(drops.stream().map(ItemEntity::getItem).filter(s -> s.is(reward))
+                    .mapToInt(ItemStack::getCount).sum(), 1, "Exactly one reward on death for " + kind);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(record);
+            drops.forEach(ItemEntity::discard);
+            monster.discard();
+        }
     }
 
     @GameTest(template="gear_empty")

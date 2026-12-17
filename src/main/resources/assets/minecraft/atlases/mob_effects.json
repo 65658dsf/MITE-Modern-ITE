@@ -54,6 +54,11 @@
       "type": "minecraft:single",
       "resource": "minecraft:item/clock_00",
       "sprite": "modern_ite:time_dilation"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "modern_ite:item/yellow_heart",
+      "sprite": "modern_ite:yellow_heart"
     }
   ]
 }

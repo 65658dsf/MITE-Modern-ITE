@@ -129,6 +129,7 @@ simple={
  'fancy_red':('红钻','Red Diamond'), 'diamond_chunk':('钻石碎块','Diamond Chunk'),
  'blaze_coal_powder':('烈焰煤粉','Blaze Coal Powder'), 'nether_ender_eye':('堡垒之眼','Fortress Eye'),
  'bastion_eye':('猪灵堡垒之眼','Bastion Remnant Eye'),
+ 'yellow_heart':('黄心','Yellow Heart'),
  'stack_torch':('捆装火把','Torch Bundle'), 'iron_bucket_helmet':('铁桶头盔','Iron Bucket Helmet'),
  'crossbow':('极难弩','Extreme Crossbow'), 'light_core':('光源核心','Light Core')}
 for id,(cn,eng) in simple.items():named(id,cn,eng);model(id)
@@ -276,8 +277,12 @@ save('data/modern_ite/neoforge/biome_modifier/maple.json',{'type':'neoforge:add_
 effects=[('chaos','混乱','Chaos'),('flash','闪光','Flash'),('occlusion','遮蔽','Occlusion'),('reversed','颠倒','Reversed'),('fast_sensitivity','灵敏失控','Fast Sensitivity'),('look_up','强制仰视','Look Up'),('big_head','大头','Big Head'),('bucket_head','铁桶套头','Bucket Head')]
 for id,cn,eng in effects:zh['effect.modern_ite.'+id]=cn;en['effect.modern_ite.'+id]=eng
 # Reuse meaningful native sprites where the source's extended-potion API supplied no unique icon.
-save('assets/minecraft/atlases/mob_effects.json',{'sources':[{'type':'minecraft:single','resource':('minecraft:item/clock_00' if id=='time_dilation' else 'minecraft:mob_effect/'+native),'sprite':'modern_ite:'+id} for id,native in [('chaos','nausea'),('flash','glowing'),('occlusion','blindness'),('reversed','unluck'),('fast_sensitivity','speed'),('look_up','levitation'),('big_head','health_boost'),('bucket_head','blindness'),('rabies','strength'),('dwarf_curse','weakness'),('time_dilation','slowness')]]})
+sprites=[{'type':'minecraft:single','resource':('minecraft:item/clock_00' if id=='time_dilation' else 'minecraft:mob_effect/'+native),'sprite':'modern_ite:'+id} for id,native in [('chaos','nausea'),('flash','glowing'),('occlusion','blindness'),('reversed','unluck'),('fast_sensitivity','speed'),('look_up','levitation'),('big_head','health_boost'),('bucket_head','blindness'),('rabies','strength'),('dwarf_curse','weakness'),('time_dilation','slowness')]]
+sprites.append({'type':'minecraft:single','resource':'modern_ite:item/yellow_heart','sprite':'modern_ite:yellow_heart'})
+save('assets/minecraft/atlases/mob_effects.json',{'sources':sprites})
 messages={
+ 'effect.modern_ite.yellow_heart':('黄心','Yellow Heart'),
+ 'tooltip.modern_ite.yellow_heart':('右键获得 3 颗吸收心，最多持续 2 分钟，不可叠加。','Right-click for 3 absorption hearts for up to 2 minutes. Does not stack.'),
  'itemGroup.modern_ite':('MITE: Modern ITE','MITE: Modern ITE'),
  'tooltip.modern_ite.lantern.offhand':('仅放在副手时生效。','Only active while held in the offhand.'),
  'tooltip.modern_ite.lantern.remaining':('耐久：%s / %s','Durability: %s / %s'),

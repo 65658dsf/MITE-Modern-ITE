@@ -40,7 +40,7 @@
 | zombie_pumpkin | 万圣僵尸 | EntityZombiePumpkin | 自然；通用维度 | 南瓜头、60 基础生命、命中原版南瓜头视野遮罩 600 tick；第一人称和第三人称均遮蔽视野，F1 不解除遮罩 |
 | zombie_iron_bucket | 铁桶僵尸 | EntityZombieIronBucket | 自然；通用维度 | 倒扣铁桶几何头盔、60 基础生命；成功近战命中玩家施加 10 秒套桶效果，重复命中刷新；第三人称独立绘制头上铁桶，第一人称和第三人称均仅露出屏幕底部约 25% 视野，F1 不解除遮罩；不替换或占用头盔槽；到期或喝奶解除 |
 | zombie_siege | 攻城尸 | EntityZombieSiege | 自然；通用维度 | 幼年僵尸骑手、面向目标投掷骑手；修正源空目标判断 |
-| dragon_zombie | 龙头僵尸 | EntityDragonZombie | 自然；通用维度 | 原版龙首、喷射半径固定1.5格的龙息云，并保留范围僵尸增益 |
+| dragon_zombie | 龙头僵尸 | EntityDragonZombie | 自然；通用维度 | 喷射半径 1.5 格的龙息云，魔法伤害不随天数或连击增长。保留范围僵尸增益，必掉 1 颗黄心 |
 | random_zombie | 随机僵尸 | EntityRandomZombie | 自然；通用维度 | 各槽独立概率：四甲每件50%、主手70%，独立材质与磨损；掉绿宝石 |
 | fishing_rod_zombie | 大头僵尸 | FishingRodEntity | 自然；通用维度 | 自身两倍头部、空手；15格可见玩家的头和帽层放大两倍，移速降低45%，镜头拉近（FOV系数再乘0.75）；效果刷新不叠加，结束恢复 |
 | mirror_zombie | 镜像僵尸 | EntityMirrorZombie | 自然；33 天起 | 复制目标装备/效果并扩展生命，复制装备不掉落、不共享 ItemStack |
@@ -49,7 +49,7 @@
 | zombie_boss | 僵尸BOSS | EntityZombieBoss | 达到统一日期后，地底玩家成功破坏刷怪笼有50%挑战，并伴女巫领主 | 只接受玩家直接近战、伤害÷5、压制力量、远距雷击、挑战重置、伤害榜奖励 |
 | zombie_elite_lord | 僵尸精英领主 | EntityZombieEliteLord | 自然；33 天起；末影龙援军 | 振金战锤与全套振金甲，保留出生随机附魔与磨损、地底随机提高锋利／保护；专属生命曲线、最多 24 次矿工/食尸鬼/尸妖/亡魂召援 |
 | undying_zombie_emperor | 不朽尸皇 | EntityUndyingZombieEmperor | 自然；至少128天，主世界/地底 | 双倍领主曲线生命、全套振金保护 V/锋利 V 棍、暗红灵魂环、一次性 2 僵尸领主+2 流浪女巫 |
-| exchanger | 转移骷髅 | EntityExchanger | 自然；64 天起；盗贼援军 | 预警约 3 秒后交换双方 XYZ；任一穿戴物固定附魔阻止；免缴械 |
+| exchanger | 转移骷髅 | EntityExchanger | 自然；64 天起；盗贼援军 | 预警约 3 秒后交换双方位置，穿戴固定附魔可阻止。免缴械，必掉 1 颗末影珍珠 |
 | mirror_skeleton | 镜像骷髅 | EntityMirrorSkeleton | 自然；通用维度 | 复制装备/效果/生命，复制物不掉落 |
 | skeleton_fast_arrow | 速射手骷髅 | EntitySkeletonFastArrow | 自然；通用维度 | 30 tick 射击间隔 |
 | skeleton_knockback | 击飞骷髅 | EntitySkeletonKnockback | 自然；下界/地底 | 木剑近战、有效命中上升约15格，快落及金心不再漏飞，保留原水平击退 |
@@ -74,6 +74,10 @@
 | wandering_witch | 流浪女巫 | ITE EntityWanderingWitch + Extreme 对应 Mixin | 自然；主世界/地底默认65天，物种日期可改；尸皇/女巫领主随从 | 100 基础生命、50 tick 投药、逃跑减速、最多8蝙蝠、真实诅咒 |
 | zombie_pigman_lord | 僵尸猪人领主 | ITE EntityZombiePigmanLord + Extreme 对应 Mixin | 自然；下界独立候选，服从统一日期；普通猪人不额外转换 | 振金整装、免缴械、石英奖励；保留父类最终生效的固定生命基线 |
 | annihilation_skeleton | 湮灭骷髅 | ITE EntityAnnihilationSkeleton + Extreme 对应 Mixin | 自然；主世界33天起额外1/4，下界/地底；刷怪蛋 | 紫黑逆向传送环与烟雾、30基础生命、80点固定基础攻击伤害、精金护甲、仅玩家直接近战可伤、受攻击后计时消失、免药水/击退 |
+
+开启生物掉落时，转移骷髅的末影珍珠和龙头僵尸的黄心都不要求玩家补最后一击。手持珍珠已掉出时不会额外补发。
+
+手持黄心（`modern_ite:yellow_heart`）右键使用，消耗 1 颗并获得 3 颗临时吸收心（6 点伤害吸收），最多持续 2 分钟。可与金苹果的伤害吸收共存。黄心效果仍在时再次使用不会叠加，也不会消耗物品。
 
 ## 属性、来源与基线边界
 

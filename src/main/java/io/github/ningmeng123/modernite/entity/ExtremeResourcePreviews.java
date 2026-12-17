@@ -45,14 +45,17 @@ public enum ExtremeResourcePreviews implements ResourcePreviews {
                     equipment(out, Items.BOW);
                     equipment(out, item("mite:rusted_iron_sword"));
                 }
-                case EXCHANGER -> equipment(out, Items.ENDER_PEARL);
                 case ZOMBIE_PUMPKIN -> equipment(out, Items.CARVED_PUMPKIN);
                 default -> { }
             }
             switch (extreme.extremeKind()) {
                 case MIRROR_SKELETON, MIRROR_ZOMBIE, ZOMBIE_DOOR -> out.accept(scaled(Items.EMERALD, 0));
                 case MINER_ZOMBIE -> out.accept(scaled(Items.IRON_NUGGET, 0));
-                case EXCHANGER -> out.accept(player(item("mite:iron_arrow"), 3, 3));
+                case EXCHANGER -> {
+                    out.accept(new Drop(Items.ENDER_PEARL, 1, 1, 1F, false));
+                    out.accept(player(item("mite:iron_arrow"), 3, 3));
+                }
+                case DRAGON_ZOMBIE -> out.accept(new Drop(ExtremeContent.YELLOW_HEART.get(), 1, 1, 1F, false));
                 case ZOMBIE_LORD, SKELETON_ELITE_LORD -> out.accept(scaled(Items.DIAMOND, 1));
                 case ZOMBIE_ELITE_LORD -> out.accept(scaled(Items.EMERALD, 1));
                 case ZOMBIE_PIGMAN_LORD -> out.accept(scaled(Items.QUARTZ, 1));

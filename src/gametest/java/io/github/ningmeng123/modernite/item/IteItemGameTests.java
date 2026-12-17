@@ -9,6 +9,7 @@ import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.mite.survival.PlayerExperience;
 import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeContent;
+import io.github.ningmeng123.modernite.content.ExtremeEffects;
 import io.github.ningmeng123.modernite.gear.ExtremeGear;
 import io.github.ningmeng123.mite.registry.MiteArmorContent;
 import io.github.ningmeng123.mite.registry.MiteShields;
@@ -37,6 +38,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
@@ -242,6 +245,33 @@ public final class IteItemGameTests {
         helper.assertTrue(message.overlay()&&text.getKey().equals(key),"The rejection is a translated action-bar hint rather than ordinary chat");
         helper.assertTrue(limit==null?text.getArgs().length==0:text.getArgs().length==1&&limit.equals(text.getArgs()[0]),
                 "The hint contains precisely the applicable configured level boundary");
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void yellowHeartIsSpentOnceAndProtectsSixPointsWithoutChangingRedHealth(GameTestHelper h) {
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var hearts = new ItemStack(ExtremeContent.YELLOW_HEART.get(), 2);
+        var hand = InteractionHand.OFF_HAND;
+        player.setItemInHand(hand, hearts);
+        float red = player.getHealth(), max = player.getMaxHealth();
+        h.assertTrue(hearts.use(h.getLevel(), player, hand).getResult().consumesAction(), "Use from the off hand");
+        h.assertValueEqual(hearts.getCount(), 1, "One heart consumed");
+        h.assertValueEqual(player.getAbsorptionAmount(), 6F, "Three yellow hearts");
+        h.assertValueEqual(player.getEffect(ExtremeEffects.YELLOW_HEART).getDuration(), 2400, "Two-minute time limit");
+        h.assertTrue(!hearts.use(h.getLevel(), player, hand).getResult().consumesAction() && hearts.getCount() == 1,
+                "Using again while protected does not waste an item");
+        player.hurt(player.damageSources().generic(), 6F);
+        h.assertTrue(player.getAbsorptionAmount() == 0F && player.getHealth() == red && player.getMaxHealth() == max,
+                "A six-point hit consumes the shield and leaves ordinary health alone");
+        player.baseTick();
+        h.assertFalse(player.hasEffect(ExtremeEffects.YELLOW_HEART), "Spent absorption ends on the next effect tick");
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 3000, 3));
+        hearts.use(h.getLevel(), player, hand);
+        h.assertTrue(hearts.isEmpty() && player.getAbsorptionAmount() == 22F, "The last item adds six to an apple's sixteen points");
+        player.removeEffect(ExtremeEffects.YELLOW_HEART);
+        h.assertTrue(player.getAbsorptionAmount() == 16F && player.hasEffect(MobEffects.ABSORPTION),
+                "Removing the separate heart effect preserves golden apple absorption");
+        h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="ite_config")

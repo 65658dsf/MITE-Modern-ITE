@@ -7,6 +7,7 @@ import io.github.ningmeng123.mite.worldgen.ConfiguredMonsterSpawns;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.advancement.LegacyAchievements;
 import io.github.ningmeng123.modernite.config.IteConfig;
+import io.github.ningmeng123.modernite.content.ExtremeContent;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
@@ -232,6 +233,12 @@ public final class ExtremeMobEvents {
         if(!(event.getEntity() instanceof Mob mob)||!(mob instanceof ExtremeMob state))return;
         ExtremeKind k=state.extremeKind();boolean player=event.isRecentlyHit();int day=MobAbilities.day(mob.level());
         if(k==MIMIC_ZOMBIE)PlayerMimicInventory.release(mob,event.getDrops());
+        if (mob.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+            // The Exchanger's held pearl may already have dropped as equipment, including on old saves.
+            if (k == EXCHANGER && event.getDrops().stream().noneMatch(drop -> drop.getItem().is(Items.ENDER_PEARL)))
+                drop(event, new ItemStack(Items.ENDER_PEARL));
+            if (k == DRAGON_ZOMBIE) drop(event, new ItemStack(ExtremeContent.YELLOW_HEART.get()));
+        }
         if(player)switch(k){
             case MIRROR_SKELETON,MIRROR_ZOMBIE,ZOMBIE_DOOR -> drop(event,"minecraft:emerald",Math.min(day/32,3));
             case MINER_ZOMBIE -> drop(event,"minecraft:iron_nugget",Math.min(day/32,3));
@@ -267,7 +274,14 @@ public final class ExtremeMobEvents {
             event.getDrops().clear();PlayerMimicInventory.notifyOwner(mimic,player);
         }
     }
-    private static void drop(LivingDropsEvent event,String id,int count){if(count<=0)return;var stack=MobAbilities.item(id);if(stack.isEmpty())return;stack.setCount(count);var m=event.getEntity();event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(m.level(),m.getX(),m.getY(),m.getZ(),stack));}
+    private static void drop(LivingDropsEvent event,String id,int count){
+        if (count > 0) drop(event, MobAbilities.item(id).copyWithCount(count));
+    }
+    private static void drop(LivingDropsEvent event, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        var m = event.getEntity();
+        event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(m.level(),m.getX(),m.getY(),m.getZ(),stack));
+    }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void brokenSpawner(BlockEvent.BreakEvent event){
         if(event.isCanceled()||event.getPlayer().isCreative()||!event.getState().is(Blocks.SPAWNER)||!(event.getLevel() instanceof ServerLevel level)||!MobAbilities.underground(level))return;

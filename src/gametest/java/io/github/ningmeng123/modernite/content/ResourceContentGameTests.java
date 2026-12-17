@@ -312,7 +312,8 @@ public final class ResourceContentGameTests {
                 if(!ingredient.isEmpty())h.assertTrue(ingredient.getItems().length>0,"Loaded source recipe has a resolved item/tag ingredient: "+holder.id());
         }
         Set<String> worldOrRuntime=Set.of("fancy_red_ore","nether_adamantium_ore","maple_log","maple_leaves","maple_sapling",
-                "voucher_fishing","voucher_planting","voucher_villager","crossbow","wither_treasure");
+                "voucher_fishing","voucher_planting","voucher_villager","crossbow","wither_treasure","yellow_heart");
+        // ExtremeDeathAndExplosionGameTests verifies the dragon zombie's guaranteed yellow heart.
         // WitherEncounterGameTests audits the treasure's enhanced-only death-event acquisition route.
         for(var entry:BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id=entry.getKey().location();Item item=entry.getValue();if(!id.getNamespace().equals(ModernIte.MOD_ID)||item instanceof SpawnEggItem)continue;
