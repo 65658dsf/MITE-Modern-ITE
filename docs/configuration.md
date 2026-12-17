@@ -22,6 +22,8 @@ MITE 的“导出配置”会一并导出 `modern_ite-common.toml`，将两份 T
 
 怪物连击的固定系数、上限及玩家渐进伤害参数与征服者系数分别控制三部分伤害。旧怪物连击增长天数仅保留为兼容旧 TOML 的字段。
 
+女巫的伤害药水、龙头僵尸的龙息等魔法伤害不参与怪物连击计数，也不受已有连击或日期成长加成。
+
 ```text
 怪物攻击玩家的额外伤害 = 此怪物此前成功伤害此玩家的次数
     × min(stepped_mob_damage_progress_max, stepped_mob_damage_factor)

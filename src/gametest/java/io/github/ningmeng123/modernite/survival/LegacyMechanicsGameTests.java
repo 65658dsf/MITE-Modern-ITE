@@ -7,6 +7,9 @@ import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeLifeEvents;
 import io.github.ningmeng123.modernite.enchantment.ExtremeEnchantments;
+import io.github.ningmeng123.modernite.entity.ExtremeKind;
+import io.github.ningmeng123.modernite.entity.ExtremeMobs;
+import io.github.ningmeng123.modernite.entity.MobAbilities;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +32,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -65,6 +69,34 @@ public final class LegacyMechanicsGameTests {
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
+    public static void repeatedDragonBreathUsesFixedInstantHarmAndDoesNotBuildCombos(GameTestHelper h) {
+        var level = h.getLevel();
+        long time = level.getDayTime();
+        var zombie = ExtremeMobs.type(ExtremeKind.DRAGON_ZOMBIE).create(level);
+        try (Session target = new Session(h); var clouds = new JoinedEntities<>(level, AreaEffectCloud.class)) {
+            zombie.moveTo(target.player.position().add(3, 0, 0));
+            MobAbilities.dragonBreath(zombie, target.player);
+            var cloud = clouds.live().getFirst();
+            h.assertTrue(cloud.getOwner() == zombie, "The breath has a monster owner");
+            for (long day : new long[]{1, 65, 161}) {
+                level.setDayTime((day - 1) * 24000L + 6000L);
+                for (int pulse = 0; pulse < 2; pulse++) {
+                    target.player.setHealth(1000);
+                    target.player.invulnerableTime = 0;
+                    MobEffects.HARM.value().applyInstantenousEffect(cloud, zombie, target.player, 1, .5D);
+                    h.assertValueEqual(1000F - target.player.getHealth(), 6F, "Fixed breath pulse on day " + day);
+                }
+            }
+            h.assertFalse(target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1")
+                    .contains(zombie.getUUID().toString()), "Cloud damage cannot prime the next melee hit");
+        } finally {
+            level.setDayTime(time);
+            zombie.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
     public static void monsterStepsUseFixedFactorAndOnlyCountSuccessfulHits(GameTestHelper h) {
         var level=h.getLevel();long previousDay=level.getDayTime();
         var first=h.spawn(EntityType.ZOMBIE,new BlockPos(1,2,1));var other=h.spawn(EntityType.ZOMBIE,new BlockPos(3,2,1));
@@ -78,10 +110,12 @@ public final class LegacyMechanicsGameTests {
             config.set("stepped_mob_damage_factor",1D);config.set("stepped_mob_damage_progress_max",.5D);
             h.assertTrue(Math.abs(hit(target.player,source,5)-baseline-1F)<.001F,"The configured coefficient cap limits the third hit to two times0.5");
             config.set("stepped_mob_damage_factor",.25D);config.set("stepped_mob_damage_progress_max",10D);config.set("stepped_mob_damage_progress_increase_day",1);
-            level.setDayTime(9999L*24000L);
-            h.assertTrue(Math.abs(hit(target.player,source,5)-baseline-.75F)<.001F,"Far-future dates and the compatibility divisor cannot increase the three-hit fixed bonus");
-            h.assertTrue(Math.abs(hit(untouched.player,source,5)-baseline)<.001F,"Another victim does not share the first player's accumulated hits");
-            h.assertTrue(Math.abs(hit(target.player,other.damageSources().mobAttack(other),5)-baseline)<.001F,"A different attacking mob has an independent counter");
+            // The base melee hit grows with the calendar. Compare the combo against a same-day first hit.
+            level.setDayTime(160L*24000L);
+            float laterBaseline = hit(untouched.player,source,5);
+            h.assertTrue(laterBaseline > baseline, "Later calendar growth still applies to physical damage");
+            h.assertTrue(Math.abs(hit(target.player,source,5)-laterBaseline-.75F)<.001F,"The three-hit fixed bonus is independent of date and the compatibility divisor");
+            h.assertTrue(Math.abs(hit(target.player,other.damageSources().mobAttack(other),5)-laterBaseline)<.001F,"A different attacking mob has an independent counter");
             int before=target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(first.getUUID().toString());
             java.util.function.Consumer<LivingIncomingDamageEvent> cancel=event->{if(event.getEntity()==target.player)event.setCanceled(true);};
             NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class,cancel);

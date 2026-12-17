@@ -51,6 +51,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
@@ -208,12 +209,14 @@ public final class ExtremeEnchantments {
     }
     @SubscribeEvent(priority=EventPriority.HIGH) public static void incoming(LivingIncomingDamageEvent event) {
         if(event.isCanceled()||event.getEntity().level().isClientSide||event.getSource().is(DamageTypes.THORNS)) return;
-        if(event.getEntity() instanceof Player defender&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
+        // Each pulse of a breath cloud has the same potency. Do not turn it into a melee combo.
+        boolean magic = event.getSource().is(Tags.DamageTypes.IS_MAGIC);
+        if(!magic && event.getEntity() instanceof Player defender&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
             int hits=priorMobHits(defender,mob);
             double step=Math.min(IteConfig.number("stepped_mob_damage_progress_max"),IteConfig.number("stepped_mob_damage_factor"));
             if(hits>0&&step>0)event.setAmount(event.getAmount()+(float)(hits*step));
         }
-        if(event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
+        if(!magic && event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
             rollCritical(event, attacker, attacker.getMainHandItem());
         if(event.getEntity() instanceof Player defender && defender.isUsingItem() && guard(defender.getUseItem())
                 && !event.getSource().is(DamageTypeTags.BYPASSES_SHIELD) && event.getSource().getSourcePosition()!=null) {
@@ -258,7 +261,8 @@ public final class ExtremeEnchantments {
             var data=event.getEntity().getPersistentData();String key="modern_ite:conqueror_"+player.getUUID();
             data.putInt(key,Math.min(1000000,data.getInt(key)+1));
         }
-        if(event.getEntity() instanceof Player player&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
+        if(!event.getSource().is(Tags.DamageTypes.IS_MAGIC)
+                && event.getEntity() instanceof Player player&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
             recordMobHit(player,mob);
         }
         if(event.getSource().getDirectEntity() instanceof AbstractArrow arrow) {
