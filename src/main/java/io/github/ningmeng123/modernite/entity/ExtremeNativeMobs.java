@@ -84,15 +84,6 @@ public final class ExtremeNativeMobs {
             // The bow goal claims movement first; losing the bow immediately releases it to melee.
             pig.goalSelector.addGoal(4,new PigmanBowGoal(pig));
             pig.goalSelector.addGoal(5,new SourceMeleeGoal(pig,1,true));
-            // The source default zombie_pigman_attack_animails is false.
-            pig.targetSelector.removeAllGoals(g->true);
-            pig.targetSelector.addGoal(1,new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(pig));
-            pig.targetSelector.addGoal(2,new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(pig,Player.class,true));
-            pig.targetSelector.addGoal(3,new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(pig,net.minecraft.world.entity.npc.Villager.class,false));
-            pig.targetSelector.addGoal(4,new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(pig,net.minecraft.world.entity.animal.Animal.class,true){
-                @Override public boolean canUse(){return IteConfig.bool("Entities.zombie_pigman_attack_animails")&&super.canUse();}
-                @Override public boolean canContinueToUse(){return IteConfig.bool("Entities.zombie_pigman_attack_animails")&&super.canContinueToUse();}
-            });
         }
         if(m instanceof AbstractSkeleton skeleton){
             var data=m.getPersistentData();

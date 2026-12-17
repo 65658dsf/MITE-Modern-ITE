@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.entity;
 
 import io.github.ningmeng123.mite.compat.bettercombat.BetterMobCombat;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.SourceMeleeGoal;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,6 +20,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -71,6 +74,59 @@ public final class PigmanCombatGameTests {
                 .forEach(AbstractArrow::discard);
         BetterMobCombat.cancel(pig);
         pig.discard();
+    }
+
+    @GameTest(template = "gear_empty", batch = "pigman_retaliation")
+    public static void aLordsProactiveHuntDoesNotEnlistNeutralPigmen(GameTestHelper h) throws ReflectiveOperationException {
+        try (var site = new SpawnBalanceGameTests.Site(h)) {
+            site.date(224, 224, true);
+            var player = site.player(4);
+            var lord = (ZombifiedPiglin)site.mob(ExtremeMobs.type(ExtremeKind.ZOMBIE_PIGMAN_LORD));
+            var pig = site.mob(EntityType.ZOMBIFIED_PIGLIN);
+            pig.setPos(site.origin.add(0, 0, 2));
+            h.assertTrue(site.level.addFreshEntity(lord) && site.level.addFreshEntity(pig), "Both pigman types join");
+            lord.targetSelector.tick();
+            h.assertTrue(lord.getTarget() == player, "The lord is still hostile");
+            var alert = ZombifiedPiglin.class.getDeclaredMethod("alertOthers");
+            alert.setAccessible(true);
+            alert.invoke(lord);
+            h.assertTrue(pig.getTarget() == null, "The lord's periodic alert cannot start an unprovoked hunt");
+            lord.setLastHurtByMob(player);
+            alert.invoke(lord);
+            h.assertTrue(pig.getTarget() == player, "A real retaliation alert can still recruit allies");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty", batch = "pigman_retaliation")
+    public static void ordinaryPigmenKeepNativeAngerWithBothWeaponsAndAfterReentry(GameTestHelper h) {
+        try (var site = new SpawnBalanceGameTests.Site(h)) {
+            site.date(224, 224, true);
+            var player = site.player(4);
+            var archer = pigman(h, site.origin);
+            var fighter = pigman(h, site.origin.add(0, 0, 2), new ItemStack(Items.GOLDEN_SWORD));
+            try {
+                for (var pig : java.util.List.of(archer, fighter)) {
+                    int targets = pig.targetSelector.getAvailableGoals().size();
+                    NeoForge.EVENT_BUS.post(new EntityJoinLevelEvent(pig, site.level, true));
+                    h.assertValueEqual(pig.targetSelector.getAvailableGoals().size(), targets, "Re-entry does not duplicate targets");
+                    pig.getRandom().setSeed(1234);
+                    for (int tick = 1; tick <= 80; ++tick) {
+                        pig.tickCount = tick;
+                        pig.targetSelector.tick();
+                        HostileAiRange.acquireInCube(pig);
+                        h.assertTrue(pig.getTarget() == null, "Ordinary pigman remains neutral with " + pig.getMainHandItem());
+                    }
+                }
+                h.assertTrue(fighter.hurt(fighter.damageSources().playerAttack(player), 1F), "The player injures one pigman");
+                fighter.targetSelector.tick();
+                h.assertTrue(fighter.getTarget() == player && archer.getTarget() == player, "Native group retaliation survives ITE equipment goals");
+                archer.goalSelector.tick();
+                h.assertTrue(archer.goalSelector.getAvailableGoals().stream().anyMatch(g -> g.isRunning() && g.getGoal() instanceof PigmanBowGoal),
+                        "An alerted archer can use its bow");
+            } finally { discardPigman(h, archer); discardPigman(h, fighter); }
+        }
+        h.succeed();
     }
 
     @GameTest(template = "gear_empty")

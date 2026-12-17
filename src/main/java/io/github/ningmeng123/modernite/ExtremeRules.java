@@ -8,6 +8,7 @@ import io.github.ningmeng123.modernite.content.*;
 import io.github.ningmeng123.modernite.entity.ExtremeMob;
 import io.github.ningmeng123.modernite.entity.ExtremeMobs;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
+import io.github.ningmeng123.modernite.entity.RabidDog;
 import io.github.ningmeng123.modernite.entity.SpawnPopulation;
 import io.github.ningmeng123.modernite.entity.IteReferenceSpawns;
 import io.github.ningmeng123.modernite.config.IteSpawnConfig;
@@ -42,6 +43,10 @@ public final class ExtremeRules implements MiteExtensions.Policy {
     @Override public float creeperExplosionRadius(net.minecraft.world.entity.monster.Creeper creeper,float original) { return io.github.ningmeng123.modernite.entity.IteMobSettingsRules.creeperExplosionRadius(creeper,original); }
     @Override public void villagerOffers(net.minecraft.world.entity.npc.Villager villager,net.minecraft.world.item.trading.MerchantOffers offers) { io.github.ningmeng123.modernite.entity.IteMobSettingsRules.villagerOffers(villager,offers); }
     @Override public boolean mobDefense(Mob mob,boolean original) { return original && io.github.ningmeng123.modernite.config.IteConfig.bool("mob_defense"); }
+    @Override public boolean alwaysHostileVariant(Mob mob) {
+        return mob instanceof RabidDog || mob instanceof ExtremeMob extreme
+                && (extreme.extremeKind()==ExtremeKind.ZOMBIE_PIGMAN_LORD || extreme.extremeKind()==ExtremeKind.DARK_IRON_GOLEM);
+    }
     @Override public boolean earlyEquipmentArcher(Mob mob,boolean original) {
         if(!(mob instanceof io.github.ningmeng123.modernite.entity.ExtremeMob extreme))return original;
         return switch(extreme.extremeKind()) {
