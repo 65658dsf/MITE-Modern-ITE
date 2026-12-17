@@ -121,7 +121,7 @@
 	quartz_exp = 50
 	lapis_exp = 25
 	golden_apple_eat_time = 32
-	enchanted_golden_apple_eat_time = 32
+	enchanted_golden_apple_eat_time = 10
 
 	[Item.Enchantment]
 		crit_enchantment_chance_boost_per_lvl = 20.0

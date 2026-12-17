@@ -247,8 +247,10 @@ public final class IteItemGameTests {
     @GameTest(template="gear_empty",batch="ite_config")
     public static void bothGoldenAppleDurationsReachTheActualItemStackEntry(GameTestHelper h) {
         try(ConfigRestore config=new ConfigRestore()) {
-            config.set("golden_apple_eat_time",13);config.set("enchanted_golden_apple_eat_time",7);
             var player=h.makeMockPlayer(GameType.SURVIVAL);
+            config.set("enchanted_golden_apple_eat_time",IteConfig.defaults().get("enchanted_golden_apple_eat_time"));
+            h.assertValueEqual(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE).getUseDuration(player),10,"Half-second enchanted apple by default");
+            config.set("golden_apple_eat_time",13);config.set("enchanted_golden_apple_eat_time",7);
             h.assertTrue(new ItemStack(Items.GOLDEN_APPLE).getUseDuration(player)==13,"Ordinary golden apples use their configured duration");
             h.assertTrue(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE).getUseDuration(player)==7,"Enchanted golden apples keep their separate configured duration");
             h.assertTrue(new ItemStack(Items.APPLE).getUseDuration(player)==32,"Other foods retain the base mod's duration");

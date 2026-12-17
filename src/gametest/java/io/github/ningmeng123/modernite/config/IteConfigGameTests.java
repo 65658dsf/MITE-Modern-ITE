@@ -26,6 +26,22 @@ public final class IteConfigGameTests {
     private IteConfigGameTests() {}
 
     @GameTest(template="gear_empty",batch="ite_config")
+    public static void enchantedAppleMigratesOnlyThePreviousDefaultOnce(GameTestHelper h) {
+        var duration = IteConfig.setting("enchanted_golden_apple_eat_time");
+        h.assertValueEqual(duration.getDefault(), 10, "Legacy enchanted apple takes ten ticks");
+        for (int old : new int[]{32, 7, 24}) {
+            var data = com.electronwill.nightconfig.core.Config.inMemory();
+            data.set(duration.getPath(), old);
+            h.assertTrue(IteConfig.migrateAppleTime(data), "First load marks the migration");
+            h.assertValueEqual(data.get(duration.getPath()), old == 32 ? 10 : old, "Preserve custom apple duration");
+            data.set(duration.getPath(), 32);
+            h.assertFalse(IteConfig.migrateAppleTime(data), "A later manual edit is left alone");
+            h.assertValueEqual(data.get(duration.getPath()), 32, "The old value remains configurable");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
     public static void settingsOnlyExposeTheAuditedImplementedKeys(GameTestHelper h) {
         Set<String> known=new HashSet<>(Set.of(("first_day_longer_day_time longer_day_time_end_day in_rain_debuff_time player_enchant_defense "
                 +"player_defense_cooldown player_defence_max_time underworld_random_teleport underworld_random_teleport_time_new "

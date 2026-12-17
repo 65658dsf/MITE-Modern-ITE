@@ -181,7 +181,7 @@
   "modern_ite.config.golden_apple_eat_time": "Golden apple eating time (ticks)",
   "modern_ite.config.golden_apple_eat_time.tooltip": "Golden apple eating time (ticks). Default: 32.",
   "modern_ite.config.enchanted_golden_apple_eat_time": "Enchanted golden apple eating time (ticks)",
-  "modern_ite.config.enchanted_golden_apple_eat_time.tooltip": "Enchanted golden apple eating time (ticks). Default: 32.",
+  "modern_ite.config.enchanted_golden_apple_eat_time.tooltip": "Defaults to 10 ticks (0.5 seconds). Nutrition and effects stay the same.",
   "modern_ite.config.iron_to_mithril_cook_time": "Metal upgrading iron to mithril time (ticks)",
   "modern_ite.config.iron_to_mithril_cook_time.tooltip": "Metal upgrading iron to mithril time (ticks). Default: 6000.",
   "modern_ite.config.iron_block_count_to_mithril": "Iron blocks per mithril upgrade",

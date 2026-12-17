@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.config;
 
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.entity.ExtremeKind;
+import com.electronwill.nightconfig.core.Config;
 import com.electronwill.nightconfig.core.concurrent.ConcurrentConfig;
 import io.github.ningmeng123.mite.config.ExtremeSpawnMigration;
 import com.electronwill.nightconfig.core.io.WritingException;
@@ -30,6 +31,7 @@ public final class IteConfig {
     private static final List<Option> OPTIONS=new ArrayList<>();
     private static final Map<String,ModConfigSpec.ConfigValue<?>> SETTINGS=new LinkedHashMap<>();
     private static final Map<String,String> MOB_SPAWN_DAYS=new HashMap<>();
+    private static final String APPLE_TIME_MIGRATED = "Item.enchanted_golden_apple_time_migrated";
     public static final ModConfigSpec SPEC;
     private static volatile Map<String,Object> local;
     private static volatile Map<String,Object> remote;
@@ -147,7 +149,9 @@ public final class IteConfig {
         add(builder, "Item", "quartz_exp", 35, 0D, 100000000D, "石英献祭经验。极难版默认50，已有配置值优先，并受石英等级上限限制。");
         add(builder, "Item", "lapis_exp", 25, 0D, 100000000D, "青金石献祭经验。保留本体当前25默认，0禁用此宝石献祭。");
         add(builder, "Item", "golden_apple_eat_time", 32, 1D, 100000000D, "金苹果食用时间（tick）。只改变金苹果使用耗时；默认32保留现有食物规则，不更改营养与药效。");
-        add(builder, "Item", "enchanted_golden_apple_eat_time", 32, 1D, 100000000D, "附魔金苹果食用时间（tick）。只改变附魔金苹果使用耗时；默认32保留现状。");
+        add(builder, "Item", "enchanted_golden_apple_eat_time", 10, 1D, 100000000D, "附魔金苹果默认食用 10 tick（0.5 秒），营养与药效不变。");
+        builder.comment("Internal one-time migration marker for the old 32-tick default.")
+                .define(APPLE_TIME_MIGRATED, false);
         add(builder, "Item.Recipes", "iron_to_mithril_cook_time", 6000, 1D, 100000000D, "金属升级炉铁转秘银耗时（tick）。独立金属升级炉配方，不替换普通熔炉烧制宝石碎片配方。");
         add(builder, "Item.Recipes", "iron_block_count_to_mithril", 2, 1D, 4D, "金属升级铁块消耗数量。输入铁块，产出1秘银锭；数量不超过本体铁块原生堆叠上限4。");
         add(builder, "Item.Recipes", "mithril_to_adamantium_cook_time", 9000, 1D, 100000000D, "金属升级炉秘银转艾德曼耗时（tick）。独立升级配方，要求相应热级燃料。");
@@ -297,10 +301,24 @@ public final class IteConfig {
     }
     public static void receiveServerSnapshot(Map<String,?> snapshot) { remote=validated(snapshot); }
     public static void clearServerSnapshot() { remote=null;IteSpawnConfig.clearServerSnapshot(); }
+    static boolean migrateAppleTime(Config data) {
+        if (Boolean.TRUE.equals(data.get(APPLE_TIME_MIGRATED))) return false;
+        var duration = setting("enchanted_golden_apple_eat_time");
+        if (data.get(duration.getPath()) instanceof Number old && old.doubleValue() == 32D)
+            data.set(duration.getPath(), duration.getDefault());
+        data.set(APPLE_TIME_MIGRATED, true);
+        return true;
+    }
+
     @SubscribeEvent public static void configChanged(ModConfigEvent event) {
         if(event.getConfig().getSpec()!=SPEC||event instanceof ModConfigEvent.Unloading) return;
-        if (ExtremeSpawnMigration.apply(SPEC, event.getConfig().getLoadedConfig().config(), "GameMechanics.MobSpawning"))
-            SPEC.save();
+        var data = event.getConfig().getLoadedConfig().config();
+        boolean changed = ExtremeSpawnMigration.apply(SPEC, data, "GameMechanics.MobSpawning");
+        if (migrateAppleTime(data)) {
+            SPEC.afterReload();
+            changed = true;
+        }
+        if (changed) SPEC.save();
         refresh();IteConfigSync.broadcast();
     }
 }

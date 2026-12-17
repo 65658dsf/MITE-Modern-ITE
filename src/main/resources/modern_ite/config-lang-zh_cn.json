@@ -181,7 +181,7 @@
   "modern_ite.config.golden_apple_eat_time": "金苹果食用时间（tick）",
   "modern_ite.config.golden_apple_eat_time.tooltip": "只改变金苹果使用耗时；默认32保留现有食物规则，不更改营养与药效。",
   "modern_ite.config.enchanted_golden_apple_eat_time": "附魔金苹果食用时间（tick）",
-  "modern_ite.config.enchanted_golden_apple_eat_time.tooltip": "只改变附魔金苹果使用耗时；默认32保留现状。",
+  "modern_ite.config.enchanted_golden_apple_eat_time.tooltip": "默认 10 tick（0.5 秒），营养与药效不变。",
   "modern_ite.config.iron_to_mithril_cook_time": "金属升级炉铁转秘银耗时（tick）",
   "modern_ite.config.iron_to_mithril_cook_time.tooltip": "独立金属升级炉配方，不替换普通熔炉烧制宝石碎片配方。",
   "modern_ite.config.iron_block_count_to_mithril": "金属升级铁块消耗数量",
