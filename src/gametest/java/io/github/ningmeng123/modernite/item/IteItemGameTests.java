@@ -349,7 +349,8 @@ public final class IteItemGameTests {
     private record GrowthCase(String name,Item item,int first,int increment,int cap,int overflowLevel,long overflowRemainder) {}
     private static List<GrowthCase> growthCases() {
         return List.of(
-                new GrowthCase("tool",MiteTools.get("vibranium_pickaxe"),100,50,25,1,87_500L),
+                new GrowthCase("tool",MiteTools.get("vibranium_shovel"),100,50,25,1,87_500L),
+                new GrowthCase("pickaxe",MiteTools.get("vibranium_pickaxe"),130,65,25,1,57_500L),
                 new GrowthCase("shield",MiteShields.get("vibranium"),100,50,25,1,87_500L),
                 new GrowthCase("weapon",MiteTools.get("vibranium_sword"),150,100,25,1,37_500L),
                 new GrowthCase("helmet",MiteArmorContent.get("mite:vibranium_helmet"),40,20,28,3,7_500L),
