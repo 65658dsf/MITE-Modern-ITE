@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.entity;
 
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.config.MiteConfig;
+import io.github.ningmeng123.mite.entity.HostileIdleDespawn;
 import io.github.ningmeng123.mite.entity.MonsterDayScaling;
 import io.github.ningmeng123.mite.rules.MonsterGrowthRules;
 import io.github.ningmeng123.mite.worldgen.BloodMoonInvasionData;
@@ -52,6 +53,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -288,6 +290,42 @@ public final class ExtremeDeathAndExplosionGameTests {
     }
 
     @GameTest(template="gear_empty")
+    public static void playerMimicSurvivesExpiredIdleDeadlineEvenWithoutAName(GameTestHelper h) {
+        var level = h.getLevel();
+        String timer = "mite_hostile_idle_deadline";
+        Mob mimic = mob(h, ExtremeKind.MIMIC_ZOMBIE);
+        var ordinary = EntityType.ZOMBIE.create(level);
+        var loaded = ExtremeMobs.type(ExtremeKind.MIMIC_ZOMBIE).create(level);
+        try {
+            long expired = level.getGameTime() - 6001L;
+            ordinary.getPersistentData().putLong(timer, expired);
+            mimic.getPersistentData().putLong(timer, expired);
+            ordinary.setPersistenceRequired();
+            PlayerMimicInventory.capture(mimic, new ArrayList<>(List.of(
+                    new ItemEntity(level, 0, 0, 0, new ItemStack(Items.DIAMOND, 23)))), Map.of());
+            var saved = new CompoundTag();
+            mimic.saveWithoutId(saved);
+            loaded.load(saved);
+            h.assertTrue(!loaded.hasCustomName() && loaded.getTarget() == null
+                    && loaded.getPersistentData().getLong(timer) == expired, "Unnamed mimic reloaded with an expired idle timer");
+            HostileIdleDespawn.tick(new EntityTickEvent.Post(ordinary));
+            h.assertTrue(ordinary.isRemoved(), "Persistence alone does not bypass the five-minute cleanup");
+            HostileIdleDespawn.tick(new EntityTickEvent.Post(loaded));
+            h.assertTrue(loaded.isAlive() && !loaded.isRemoved(), "The player mimic is exempt from idle cleanup");
+            var recovered = new ArrayList<ItemEntity>();
+            PlayerMimicInventory.release(loaded, recovered);
+            h.assertTrue(recovered.size() == 1 && recovered.getFirst().getItem().is(Items.DIAMOND)
+                    && recovered.getFirst().getItem().getCount() == 23, "Stored items survive the expired deadline");
+            recovered.forEach(ItemEntity::discard);
+        } finally {
+            ordinary.discard();
+            mimic.discard();
+            loaded.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty")
     public static void playerMimicPersistsAfterLegacyReloadDistanceAndPeacefulChanges(GameTestHelper h){
         Mob mimic=mob(h,ExtremeKind.MIMIC_ZOMBIE);
         List<ItemEntity> incoming=new ArrayList<>(List.of(new ItemEntity(h.getLevel(),mimic.getX(),mimic.getY(),mimic.getZ(),new ItemStack(Items.DIAMOND,23))));
@@ -319,7 +357,8 @@ public final class ExtremeDeathAndExplosionGameTests {
         var attacker=EntityType.ZOMBIE.create(level);var hostileArrow=EntityType.ARROW.create(level);hostileArrow.setOwner(attacker);
         var hazards=List.of(level.damageSources().lava(),level.damageSources().onFire(),level.damageSources().drown(),
                 level.damageSources().fall(),level.damageSources().inWall(),level.damageSources().starve(),level.damageSources().freeze(),
-                level.damageSources().generic(),level.damageSources().lightningBolt(),level.damageSources().fellOutOfWorld(),
+                level.damageSources().generic(),level.damageSources().genericKill(),level.damageSources().magic(),
+                level.damageSources().indirectMagic(hostileArrow,attacker),level.damageSources().lightningBolt(),level.damageSources().fellOutOfWorld(),
                 level.damageSources().mobAttack(attacker),level.damageSources().arrow(hostileArrow,attacker),
                 level.damageSources().explosion(attacker,attacker),io.github.ningmeng123.mite.entity.MobCombat.source(protectedMimic,"sunlight"));
         try{
@@ -346,9 +385,8 @@ public final class ExtremeDeathAndExplosionGameTests {
                     arrow.discard();
                 }finally{NeoForge.EVENT_BUS.unregister(record);released.forEach(ItemEntity::discard);mimic.discard();}
             }
-            Mob administrative=mob(h,ExtremeKind.MIMIC_ZOMBIE);
-            h.assertTrue(administrative.hurt(level.damageSources().genericKill(),Float.MAX_VALUE)&&!administrative.isAlive(),"Administrative kill remains available for explicit cleanup");
-            administrative.discard();
+            protectedMimic.kill();
+            h.assertTrue(protectedMimic.isAlive(), "An ownerless kill cannot delete the player inventory");
         }finally{protectedMimic.discard();attacker.discard();hostileArrow.discard();}
         h.succeed();
     }

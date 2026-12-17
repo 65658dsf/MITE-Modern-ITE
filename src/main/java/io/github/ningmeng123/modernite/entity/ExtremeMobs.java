@@ -16,7 +16,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -26,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
@@ -213,10 +213,14 @@ public final class ExtremeMobs {
         @Override protected SoundEvent getDeathSound(){return kind==ExtremeKind.ZOMBIE_CALLER?CALLER_DEATH.get():super.getDeathSound();}
         @Override protected boolean isSunBurnTick(){return kind!=null&&(kind.fireproof()||kind==ExtremeKind.MIMIC_ZOMBIE)?false:super.isSunBurnTick();}
         @Override public boolean isInvulnerableTo(DamageSource source){
-            // A player's stored death inventory must survive hazards and other mobs until recovered.
-            // Preserve administrative /kill while allowing melee and player-owned projectiles normally.
-            return kind==ExtremeKind.MIMIC_ZOMBIE&&!(source.getEntity() instanceof Player)&&!source.is(DamageTypes.GENERIC_KILL)
-                    ||super.isInvulnerableTo(source);
+            if (kind == ExtremeKind.MIMIC_ZOMBIE) {
+                // Some projectiles pass only the direct entity. Never infer an attacker from a previous hit.
+                Entity attacker = source.getEntity();
+                if ((attacker == null || attacker == source.getDirectEntity()) && source.getDirectEntity() instanceof Projectile shot)
+                    attacker = shot.getOwner();
+                if (!(attacker instanceof Player)) return true;
+            }
+            return super.isInvulnerableTo(source);
         }
         @Override protected boolean shouldDespawnInPeaceful(){return kind!=ExtremeKind.MIMIC_ZOMBIE&&super.shouldDespawnInPeaceful();}
         @Override public boolean checkSpawnRules(LevelAccessor l,MobSpawnType reason){return MobAbilities.spawnRules(this,kind,l,reason);}
