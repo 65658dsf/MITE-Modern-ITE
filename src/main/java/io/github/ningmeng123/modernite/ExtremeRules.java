@@ -47,6 +47,11 @@ public final class ExtremeRules implements MiteExtensions.Policy {
         return mob instanceof RabidDog || mob instanceof ExtremeMob extreme
                 && (extreme.extremeKind()==ExtremeKind.ZOMBIE_PIGMAN_LORD || extreme.extremeKind()==ExtremeKind.DARK_IRON_GOLEM);
     }
+    @Override public boolean huntsVillagers(Mob mob) {
+        return mob.getType()==EntityType.GIANT || mob.getType()==EntityType.ZOMBIFIED_PIGLIN
+                || mob instanceof ExtremeMob extreme && (extreme.extremeKind()==ExtremeKind.ZOMBIE_PIGMAN_LORD
+                || extreme.extremeKind()==ExtremeKind.DARK_IRON_GOLEM);
+    }
     @Override public boolean earlyEquipmentArcher(Mob mob,boolean original) {
         if(!(mob instanceof io.github.ningmeng123.modernite.entity.ExtremeMob extreme))return original;
         return switch(extreme.extremeKind()) {

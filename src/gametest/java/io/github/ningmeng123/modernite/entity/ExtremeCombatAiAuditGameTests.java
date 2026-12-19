@@ -2,6 +2,7 @@ package io.github.ningmeng123.modernite.entity;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.github.ningmeng123.mite.entity.HostileAiRange;
 import io.github.ningmeng123.mite.entity.SourceMeleeGoal;
 import io.github.ningmeng123.mite.entity.SourceRangedAttackGoal;
 import io.github.ningmeng123.mite.entity.ai.SourceCreeperSwellGoal;
@@ -19,6 +20,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -52,6 +54,41 @@ public final class ExtremeCombatAiAuditGameTests {
         boolean usable = mob.goalSelector.getAvailableGoals().stream().map(w -> w.getGoal())
                 .anyMatch(goal -> attack(kind, goal) && goal.canUse());
         if (!usable) failures.add(kind + ": no usable attack after " + phase);
+    }
+
+    @GameTest(template = "gear_empty", batch = "villager_hunters")
+    public static void existingVillagerHuntersKeepTheirDaytimeTargets(GameTestHelper h) {
+        try (var site = new SpawnBalanceGameTests.Site(h)) {
+            site.date(225, 225, true);
+            var villager = site.mob(EntityType.VILLAGER);
+            villager.moveTo(site.origin.add(1.1D, 0, 0));
+            h.assertTrue(site.level.addFreshEntity(villager), "A real villager is present on an ordinary morning");
+            var hunters = new ArrayList<EntityType<?>>();
+            for (var kind : ExtremeKind.values()) {
+                if (kind.family == ExtremeKind.Family.ZOMBIE || kind == ExtremeKind.ZOMBIE_PIGMAN_LORD
+                        || kind == ExtremeKind.DARK_IRON_GOLEM) hunters.add(ExtremeMobs.type(kind));
+            }
+            hunters.add(EntityType.GIANT);
+            hunters.add(EntityType.ZOMBIFIED_PIGLIN);
+            for (var type : hunters) {
+                if (type == EntityType.ZOMBIFIED_PIGLIN) site.player(3);
+                var mob = site.mob(type);
+                mob.setNoAi(false);
+                h.assertTrue(site.level.addFreshEntity(mob), "The hunter joins the level: " + type);
+                mob.getRandom().setSeed(1234);
+                for (int tick = 1; tick <= 80; tick++) {
+                    mob.tickCount = tick;
+                    mob.targetSelector.tick();
+                    HostileAiRange.acquireInCube(mob);
+                }
+                h.assertTrue(mob.getTarget() == villager, "The villager remains the target without a blood moon: " + type);
+                h.assertTrue(mob.goalSelector.getAvailableGoals().stream().map(w -> w.getGoal())
+                        .anyMatch(g -> (g instanceof SourceMeleeGoal || g instanceof MeleeAttackGoal || g instanceof PigmanBowGoal)
+                                && g.canUse()), "A combat goal can attack the villager: " + type);
+                mob.discard();
+            }
+        }
+        h.succeed();
     }
 
     @GameTest(template = "gear_empty")
