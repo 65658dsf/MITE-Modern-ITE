@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
+import io.github.ningmeng123.mite.campfire.CampfireController;
 import io.github.ningmeng123.mite.crafting.CraftingQuality;
 import io.github.ningmeng123.mite.crafting.MaterialUpgradeRequirements;
 import io.github.ningmeng123.mite.crafting.StackBatchShapelessRecipe;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.FrontAndTop;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -46,7 +48,10 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -62,9 +67,14 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
@@ -74,6 +84,112 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 @PrefixGameTestTemplate(false)
 public final class SourceCraftingGameTests {
     private SourceCraftingGameTests() {}
+
+    private static final Map<String, Integer> FIRESTARTERS = Map.of(
+            "ancient_metal", 32, "mithril", 128, "adamantium", 512, "vibranium", 1024);
+
+    @GameTest(template = "gear_empty")
+    public static void metalFirestartersUseOneNuggetAndWholeFlintAtTheCorrectWorkbench(GameTestHelper h) {
+        var level = h.getLevel();
+        var pages = WorkbenchJeiRecipes.index(level).recipes();
+        h.assertValueEqual(new ItemStack(Items.FLINT_AND_STEEL).getMaxDamage(), 16, "The base iron item keeps R196 durability");
+        h.assertValueEqual(ExtremeContent.ITEM_ENTRIES.keySet().stream().filter(id -> id.endsWith("_flint_and_steel")).count(),
+                4L, "Only the four metals above iron have new items");
+        try (Session session = new Session(h, true)) {
+            for (var tier : FIRESTARTERS.entrySet()) {
+                String metal = tier.getKey();
+                var id = ExtremeContent.id(metal + "_flint_and_steel");
+                Item tool = BuiltInRegistries.ITEM.getOptional(id).orElseThrow();
+                Item nugget = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("mite:" + metal + "_nugget")).orElseThrow();
+                var stack = new ItemStack(tool);
+                h.assertTrue(stack.getMaxStackSize() == 1 && stack.getMaxDamage() == tier.getValue(), "Full durability for " + id);
+                h.assertTrue(stack.is(ItemTags.CREEPER_IGNITERS) && stack.is(Tags.Items.TOOLS_IGNITER)
+                        && stack.is(ItemTags.DURABILITY_ENCHANTABLE), "Ignition and durability tags for " + id);
+                h.assertTrue(DispenserBlock.DISPENSER_REGISTRY.get(tool) == DispenserBlock.DISPENSER_REGISTRY.get(Items.FLINT_AND_STEEL),
+                        "The dispenser reuses the native ignition behavior for " + id);
+                var rule = TimedCraftingRecipes.get(id);
+                h.assertValueEqual(rule.requiredBench(), metal, "Minimum workbench for " + id);
+                h.assertValueEqual(rule.difficulty(), 100F + WorkbenchRules.materialCapacity(metal) * 100F / 9F,
+                        "The batch costs a whole flint and one ninth of an ingot for " + id);
+                h.assertFalse(WorkbenchRules.allows(session.player.inventoryMenu, stack), "No inventory crafting for " + id);
+                for (var bench : MiteWorkbenches.TABLES.entrySet()) {
+                    session.clear();
+                    level.setBlockAndUpdate(session.table, bench.getValue().get().defaultBlockState());
+                    session.grid.setItem(0, new ItemStack(nugget));
+                    session.grid.setItem(4, new ItemStack(Items.FLINT));
+                    session.menu.slotsChanged(session.grid);
+                    boolean allowed = WorkbenchRules.materialCapacity(bench.getKey()) >= rule.requiredCapacity();
+                    h.assertValueEqual(session.menu.getSlot(0).getItem().is(tool), allowed, "Preview on " + bench.getKey() + " for " + id);
+                    h.assertValueEqual(pages.stream().anyMatch(page -> page.source().id().equals(id)
+                            && page.workstationId().equals(bench.getValue().getId().toString()) && page.output().is(tool)),
+                            allowed, "JEI follows the same workbench gate for " + id);
+                    if (!allowed) {
+                        h.assertFalse(TimedCraftingController.start(session.player, session.menu), "A weak table cannot start " + id);
+                    } else if (bench.getKey().equals(metal)) {
+                        session.menu.clicked(0, 0, ClickType.PICKUP, session.player);
+                        session.finishBatch(0, tool, 1);
+                        h.assertTrue(session.grid.isEmpty(), "Exactly one of each ingredient is consumed for " + id);
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void metalFirestartersPayOnlyForSuccessfulIgnitions(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
+        var floor = level.getBlockState(pos.below());
+        var above = level.getBlockState(pos.above());
+        var roof = level.getBlockState(pos.above(2));
+        try (Session session = new Session(h, false)) {
+            var player = session.player;
+            var hit = new BlockHitResult(pos.getCenter(), Direction.UP, pos, false);
+            Runnable use = () -> player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+            level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pos.above(2), Blocks.STONE.defaultBlockState());
+            for (String metal : FIRESTARTERS.keySet()) {
+                var tool = new ItemStack(ExtremeContent.ITEM_ENTRIES.get(metal + "_flint_and_steel").get());
+                player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+                var cold = Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false);
+                level.setBlockAndUpdate(pos, cold.setValue(BlockStateProperties.WATERLOGGED, true));
+                use.run();
+                h.assertTrue(CampfireController.fuelPoints((CampfireBlockEntity)level.getBlockEntity(pos)) == 0
+                        && !tool.isDamaged(), "Waterlogged campfires reject " + metal);
+                level.setBlockAndUpdate(pos, cold);
+                use.run();
+                h.assertTrue(CampfireController.isBurning(level, pos)
+                        && CampfireController.fuelPoints((CampfireBlockEntity)level.getBlockEntity(pos)) == 3,
+                        "A dry campfire gets all three fuel points from " + metal);
+                use.run();
+                h.assertValueEqual(tool.getDamageValue(), 1, "A full, lit campfire cannot charge twice");
+                level.setBlockAndUpdate(pos, Blocks.CANDLE_CAKE.defaultBlockState());
+                use.run();
+                h.assertTrue(level.getBlockState(pos).is(Blocks.CANDLE_CAKE) && level.getBlockState(pos).getValue(BlockStateProperties.LIT)
+                        && tool.getDamageValue() == 2, "Lighting the candle leaves the cake intact");
+                level.setBlockAndUpdate(pos, Blocks.TNT.defaultBlockState());
+                use.run();
+                var primed = level.getEntitiesOfClass(PrimedTnt.class, new AABB(pos));
+                primed.forEach(PrimedTnt::discard);
+                h.assertTrue(primed.size() == 1 && level.isEmptyBlock(pos) && tool.getDamageValue() == 3,
+                        "TNT primes once and costs a single durability point");
+                level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                tool.setDamageValue(tool.getMaxDamage() - 1);
+                use.run();
+                h.assertTrue(level.getBlockState(pos.above()).is(Blocks.FIRE),
+                        "The last use of " + metal + " starts a fire, found " + level.getBlockState(pos.above()));
+                h.assertTrue(player.getMainHandItem().isEmpty(), "The final successful ignition breaks the " + metal + " tool");
+                level.removeBlock(pos.above(), false);
+            }
+        } finally {
+            level.setBlockAndUpdate(pos.below(), floor);
+            level.setBlockAndUpdate(pos.above(), above);
+            level.setBlockAndUpdate(pos.above(2), roof);
+        }
+        h.succeed();
+    }
 
     @GameTest(template = "gear_empty")
     public static void forgingTablesRequireTheirOwnWorkbenchForPreviewAndProduction(GameTestHelper h) {

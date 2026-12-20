@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "modern_ite:ancient_metal_flint_and_steel",
+    "modern_ite:mithril_flint_and_steel",
+    "modern_ite:adamantium_flint_and_steel",
+    "modern_ite:vibranium_flint_and_steel"
+  ]
+}

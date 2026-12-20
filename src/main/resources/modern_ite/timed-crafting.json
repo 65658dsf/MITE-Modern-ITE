@@ -6,7 +6,7 @@
     "Difficulty is per whole recipe batch, never multiplied by output count; existing base level, quality, bench, curse and beacon speed modifiers remain authoritative.",
     "The source minimum manufacturing period is 25 ticks, including the 1E-9 torch-bundle unpacking difficulty.",
     "Gem upgrades preserve the old counted-stack expansion into three components; mithril lanterns use crafted light cores, adamantium lanterns use the source dynamic-core recipe, and vibranium lanterns adapt the source upgrade layout. The metal upgrading furnace uses explicitly identified modern ingredients.",
-    "Coverage: 174 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
+    "Coverage: 178 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
     "Maintenance, smithing, smelting and metal conversion recipes use their respective existing controllers and are outside this static crafting table."
   ],
   "components": {
@@ -53,6 +53,10 @@
     "minecraft:ender_pearl": {
       "difficulty": 100.0,
       "evidence": "R196 runtime-registry.json item 368: crafting_difficulty_as_component"
+    },
+    "minecraft:flint": {
+      "difficulty": 100.0,
+      "evidence": "R196 runtime-registry.json item 318: crafting_difficulty_as_component"
     },
     "minecraft:furnace": {
       "difficulty": 1600.0,
@@ -134,9 +138,17 @@
       "difficulty": 25600.0,
       "evidence": "R196 runtime-registry.json item 965: crafting_difficulty_as_component"
     },
+    "mite:adamantium_nugget": {
+      "difficulty": 2844.4443359375,
+      "evidence": "R196 runtime-registry.json item 960: crafting_difficulty_as_component"
+    },
     "mite:ancient_metal_ingot": {
       "difficulty": 1600.0,
       "evidence": "R196 runtime-registry.json item 966: crafting_difficulty_as_component"
+    },
+    "mite:ancient_metal_nugget": {
+      "difficulty": 177.77777099609375,
+      "evidence": "R196 runtime-registry.json item 961: crafting_difficulty_as_component"
     },
     "mite:bottle_of_disenchanting": {
       "difficulty": 25.0,
@@ -153,6 +165,10 @@
     "mite:mithril_ingot": {
       "difficulty": 6400.0,
       "evidence": "R196 runtime-registry.json item 964: crafting_difficulty_as_component"
+    },
+    "mite:mithril_nugget": {
+      "difficulty": 711.111083984375,
+      "evidence": "R196 runtime-registry.json item 959: crafting_difficulty_as_component"
     },
     "mite:netherrack_furnace": {
       "difficulty": 1280.0,
@@ -173,6 +189,10 @@
     "mite:vibranium_ingot": {
       "difficulty": 51200.0,
       "evidence": "ITE EarlyRiser durability 512F; ItemIngot component = material durability * 100F"
+    },
+    "mite:vibranium_nugget": {
+      "difficulty": 5688.888671875,
+      "evidence": "R196 ItemNugget divides the matching ingot component by 9F"
     },
     "modern_ite:adamantium_forging_table": {
       "difficulty": 800.0,
@@ -526,11 +546,23 @@
       "source_order": -1,
       "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * minecraft:diamond (1600.0); 2 * mite:mithril_ingot (6400.0); 1 * mite:adamantium_ingot (25600.0); 1 * minecraft:redstone_block (0.0)"
     },
+    "modern_ite:adamantium_flint_and_steel": {
+      "difficulty": 2944.4443359375,
+      "required_bench": "adamantium",
+      "source_order": -1,
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * mite:adamantium_nugget (2844.4443359375); 1 * minecraft:flint (100.0); adapt R196 recipe 361 with the matching metal nugget and workbench tier"
+    },
     "modern_ite:adamantium_forging_table": {
       "difficulty": 77600.0,
       "required_bench": "adamantium",
       "source_order": -1,
       "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 3 * mite:adamantium_ingot (25600.0); 1 * modern_ite:mithril_forging_table (800.0); each forging table requires its matching material workbench"
+    },
+    "modern_ite:ancient_metal_flint_and_steel": {
+      "difficulty": 277.77777099609375,
+      "required_bench": "ancient_metal",
+      "source_order": -1,
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * mite:ancient_metal_nugget (177.77777099609375); 1 * minecraft:flint (100.0); adapt R196 recipe 361 with the matching metal nugget and workbench tier"
     },
     "modern_ite:bastion_eye": {
       "difficulty": 100.0,
@@ -1450,6 +1482,12 @@
       "source_order": -1,
       "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 2 * minecraft:iron_ingot (800.0); 2 * minecraft:gold_ingot (400.0); 1 * mite:mithril_ingot (6400.0)"
     },
+    "modern_ite:mithril_flint_and_steel": {
+      "difficulty": 811.111083984375,
+      "required_bench": "mithril",
+      "source_order": -1,
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * mite:mithril_nugget (711.111083984375); 1 * minecraft:flint (100.0); adapt R196 recipe 361 with the matching metal nugget and workbench tier"
+    },
     "modern_ite:mithril_forging_table": {
       "difficulty": 20000.0,
       "required_bench": "mithril",
@@ -1539,6 +1577,12 @@
       "required_bench": "vibranium",
       "source_order": -1,
       "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 8 * mite:vibranium_ingot (51200.0)"
+    },
+    "modern_ite:vibranium_flint_and_steel": {
+      "difficulty": 5788.888671875,
+      "required_bench": "vibranium",
+      "source_order": -1,
+      "evidence": "RecipeHelper whole-batch float32 sum of the registered modern ingredients: 1 * mite:vibranium_nugget (5688.888671875); 1 * minecraft:flint (100.0); adapt R196 recipe 361 with the matching metal nugget and workbench tier"
     },
     "modern_ite:vibranium_forging_table": {
       "difficulty": 160800.0,

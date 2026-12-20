@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "N ",
+    " F"
+  ],
+  "key": {
+    "N": {
+      "item": "mite:vibranium_nugget"
+    },
+    "F": {
+      "item": "minecraft:flint"
+    }
+  },
+  "result": {
+    "id": "modern_ite:vibranium_flint_and_steel",
+    "count": 1
+  }
+}

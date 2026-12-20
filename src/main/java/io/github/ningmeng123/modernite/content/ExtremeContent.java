@@ -1,6 +1,7 @@
 package io.github.ningmeng123.modernite.content;
 
 import io.github.ningmeng123.modernite.ModernIte;
+import io.github.ningmeng123.modernite.item.MaterialFlintAndSteelItem;
 import io.github.ningmeng123.mite.api.MiteExtensions;
 import io.github.ningmeng123.mite.item.R196ToolItem;
 import io.github.ningmeng123.mite.registry.MiteTools;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.registries.*;
 
 /** Active Extreme and ITE content, sharing existing MITE material identities. @author NingMeng123 */
@@ -93,6 +95,10 @@ public final class ExtremeContent {
             MiteExtensions.registerExternalTool(definition);
             ITEM_ENTRIES.put("club_"+material, ITEMS.registerItem("club_"+material, p -> new R196ToolItem(definition,p)));
         }
+        for (String material : List.of("ancient_metal", "mithril", "adamantium", "vibranium")) {
+            String name = material + "_flint_and_steel";
+            ITEM_ENTRIES.put(name, ITEMS.registerItem(name, p -> new MaterialFlintAndSteelItem(material, p)));
+        }
         for (String material : List.of("iron", "ancient_metal", "mithril", "adamantium")) {
             var dagger = MiteTools.definitions().stream().filter(entry -> entry.id().equals("mite:" + material + "_dagger"))
                     .findFirst().orElseThrow();
@@ -121,5 +127,18 @@ public final class ExtremeContent {
     }
     private static DeferredItem<Item> item(String name,Item.Properties properties) { var item=ITEMS.registerSimpleItem(name,properties); ITEM_ENTRIES.put(name,item); return item; }
     private static <T extends Block> DeferredBlock<T> block(String name,Supplier<T> factory) { var block=BLOCKS.register(name,factory); BLOCK_ENTRIES.put(name,block); ITEM_ENTRIES.put(name, ITEMS.registerSimpleBlockItem(block)); return block; }
-    public static void register(IEventBus bus) { ITEMS.register(bus); BLOCKS.register(bus); TYPES.register(bus); TABS.register(bus); TRIGGERS.register(bus); ExtremeEffects.register(bus); bus.addListener(ExtremeCapabilities::register); }
+    private static void setupDispensers(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            var ignite = DispenserBlock.DISPENSER_REGISTRY.get(Items.FLINT_AND_STEEL);
+            for (var entry : ITEM_ENTRIES.values()) {
+                if (entry.get() instanceof MaterialFlintAndSteelItem tool) DispenserBlock.registerBehavior(tool, ignite);
+            }
+        });
+    }
+    public static void register(IEventBus bus) {
+        ITEMS.register(bus); BLOCKS.register(bus); TYPES.register(bus); TABS.register(bus); TRIGGERS.register(bus);
+        ExtremeEffects.register(bus);
+        bus.addListener(ExtremeCapabilities::register);
+        bus.addListener(ExtremeContent::setupDispensers);
+    }
 }

@@ -60,12 +60,14 @@ def generate() -> dict:
         "minecraft:charcoal": 263, "minecraft:diamond": 264,
         "minecraft:iron_ingot": 265, "minecraft:gold_ingot": 266,
         "minecraft:stick": 280,
-        "minecraft:string": 287, "minecraft:book": 340,
+        "minecraft:string": 287, "minecraft:flint": 318, "minecraft:book": 340,
         "minecraft:glowstone_dust": 348, "minecraft:ender_pearl": 368,
         "minecraft:blaze_rod": 369, "minecraft:gold_nugget": 371,
         "minecraft:blaze_powder": 377, "minecraft:golden_carrot": 396, "minecraft:nether_star": 399,
         "mite:copper_nugget": 956, "mite:silver_nugget": 957,
-        "minecraft:iron_nugget": 958, "minecraft:copper_ingot": 962,
+        "minecraft:iron_nugget": 958, "mite:mithril_nugget": 959,
+        "mite:adamantium_nugget": 960, "mite:ancient_metal_nugget": 961,
+        "minecraft:copper_ingot": 962,
         "mite:silver_ingot": 963, "mite:mithril_ingot": 964,
         "mite:adamantium_ingot": 965, "mite:ancient_metal_ingot": 966,
         "mite:sinew": 1174,
@@ -92,6 +94,8 @@ def generate() -> dict:
               "Modern light core uses its own whole-batch manufacturing difficulty as its component value")
     component("mite:vibranium_ingot", 51200,
               "ITE EarlyRiser durability 512F; ItemIngot component = material durability * 100F")
+    component("mite:vibranium_nugget", components["mite:vibranium_ingot"][0] / 9,
+              "R196 ItemNugget divides the matching ingot component by 9F")
     component("minecraft:netherite_ingot", 3200,
               "Modern netherite adaptation: WorkbenchRules.materialCapacity(netherite) 32F * metal ingot component factor 100F")
     component("modern_ite:vibranium_furnace", 800,
@@ -148,6 +152,9 @@ def generate() -> dict:
         source_order = -1
         if name.startswith("club_"):
             required_bench = name.removeprefix("club_")
+        elif name.endswith("_flint_and_steel"):
+            required_bench = name.removesuffix("_flint_and_steel")
+            evidence += "; adapt R196 recipe 361 with the matching metal nugget and workbench tier"
         elif name in ("iron_knife", "ancient_metal_knife"):
             difficulty = {"iron_knife": 850.0, "ancient_metal_knife": 1650.0}[name]
             required_bench = name.removesuffix("_knife")
@@ -192,7 +199,7 @@ def generate() -> dict:
         recipes["modern_ite:" + name] = {"difficulty": difficulty, "required_bench": required_bench,
             "source_order": source_order, "evidence": evidence}
 
-    assert len(recipes) == 174, f"Review added/removed static recipes: {len(recipes)}"
+    assert len(recipes) == 178, f"Review added/removed static recipes: {len(recipes)}"
     assert recipes["modern_ite:stack_torch_string_coal"]["difficulty"] == 195.0
     assert recipes["modern_ite:unpack_torches_1"]["difficulty"] == f32(1e-9)
 
@@ -213,7 +220,7 @@ def generate() -> dict:
             "Difficulty is per whole recipe batch, never multiplied by output count; existing base level, quality, bench, curse and beacon speed modifiers remain authoritative.",
             "The source minimum manufacturing period is 25 ticks, including the 1E-9 torch-bundle unpacking difficulty.",
             "Gem upgrades preserve the old counted-stack expansion into three components; mithril lanterns use crafted light cores, adamantium lanterns use the source dynamic-core recipe, and vibranium lanterns adapt the source upgrade layout. The metal upgrading furnace uses explicitly identified modern ingredients.",
-            "Coverage: 174 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
+            "Coverage: 178 static extension recipes plus the vanilla lantern recipe that reuses Extreme's identical eight-nugget-and-torch recipe.",
             "Maintenance, smithing, smelting and metal conversion recipes use their respective existing controllers and are outside this static crafting table."
         ],
         "components": {name: {"difficulty": value, "evidence": evidence} for name, (value, evidence) in sorted(components.items())},

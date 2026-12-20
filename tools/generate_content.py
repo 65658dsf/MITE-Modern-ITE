@@ -79,8 +79,8 @@ def cube(id, texture=None):
     block_model(id,'minecraft:block/cube_all',{'all':'modern_ite:block/'+(texture or id)});state(id,{'variants':{'':{'model':'modern_ite:block/'+id}}});block_item(id);loot(id)
 def ingredient(id):return id if isinstance(id,(dict,list)) else {'item':id}
 def recipe(id, value):save(f'data/modern_ite/recipe/{id}.json',value)
-def shaped(id, pattern, keys, result=None, count=1):
-    recipe(id,{'type':'minecraft:crafting_shaped','category':'misc','pattern':pattern,'key':{k:ingredient(v) for k,v in keys.items()},'result':{'id':result or 'modern_ite:'+id,'count':count}})
+def shaped(id, pattern, keys, result=None, count=1, category='misc'):
+    recipe(id,{'type':'minecraft:crafting_shaped','category':category,'pattern':pattern,'key':{k:ingredient(v) for k,v in keys.items()},'result':{'id':result or 'modern_ite:'+id,'count':count}})
 
 def smithing(id, base, addition, result=None):
     recipe(id,{'type':'minecraft:smithing_transform','template':ingredient('mite:equipment_upgrade_smithing_template'),'base':ingredient(base),'addition':ingredient(addition),'result':{'id':result or 'modern_ite:'+id}})
@@ -145,6 +145,44 @@ lantern_models(['mithril','adamantium','vibranium'],['秘银','艾德曼','振�
 for metal,cn in zip(metals,metal_cn):
     id='club_'+metal;named(id,cn+'棒',metal.replace('_',' ').title()+' Club');model(id,parent='minecraft:item/handheld');tex(EX,f'assets/extreme/textures/items/club/{metal}_club.png','item/'+id)
     save(f'data/modern_ite/weapon_attributes/{id}.json', {'parent':'bettercombat:sword'})
+
+# R196 recipe 361 uses one nugget diagonally above a whole flint. Iron stays with the base mod.
+firestarters = []
+palette_root = 'modern_ite:color_palettes/flint_and_steel/'
+metal_palettes = {}
+for metal in ('ancient_metal', 'mithril', 'adamantium', 'vibranium'):
+    id = metal + '_flint_and_steel'
+    nugget = f'mite:{metal}_nugget'
+    item = 'modern_ite:' + id
+    firestarters.append(item)
+    named(id, metal_cn[metals.index(metal)] + '打火石', 'Flint and Steel [' + metal.replace('_', ' ').title() + ']')
+    suffix = 'modern_ite_' + metal
+    metal_palettes[suffix] = palette_root + metal
+    save(f'assets/modern_ite/models/item/{id}.json', {
+        'parent': 'minecraft:item/generated',
+        'textures': {'layer0': 'minecraft:item/flint_and_steel_' + suffix},
+    })
+    shaped(id, ['N ', ' F'], {'N': nugget, 'F': 'minecraft:flint'}, category='equipment')
+    save(f'data/modern_ite/advancement/recipes/tools/{id}.json', {
+        'parent': 'minecraft:recipes/root',
+        'criteria': {
+            'has_nugget': {'trigger': 'minecraft:inventory_changed', 'conditions': {'items': [{'items': nugget}]}},
+            'has_the_recipe': {'trigger': 'minecraft:recipe_unlocked', 'conditions': {'recipe': item}},
+        },
+        'requirements': [['has_nugget', 'has_the_recipe']],
+        'rewards': {'recipes': [item]},
+    })
+# The key contains only the five steel greys. The seven flint colours pass through unchanged.
+save('assets/minecraft/atlases/blocks.json', {'sources': [{
+    'type': 'minecraft:paletted_permutations',
+    'textures': ['minecraft:item/flint_and_steel'],
+    'palette_key': palette_root + 'steel',
+    'permutations': metal_palettes,
+}]})
+tag('modern_ite', 'item', 'metal_flint_and_steel', firestarters)
+tag('minecraft', 'item', 'creeper_igniters', ['#modern_ite:metal_flint_and_steel'])
+tag('c', 'item', 'tools/igniter', ['#modern_ite:metal_flint_and_steel'])
+
 for suffix,source in [('', 'standby'),('_pulling_0','pulling_0'),('_pulling_1','pulling_1'),('_pulling_2','pulling_2'),('_arrow','arrow')]:
     tex(EX,'assets/extreme/textures/items/crossbow/crossbow_'+source+'.png','item/crossbow'+suffix)
     model('crossbow'+suffix,parent='minecraft:item/crossbow')

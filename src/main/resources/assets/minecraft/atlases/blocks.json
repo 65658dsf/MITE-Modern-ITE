@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:paletted_permutations",
+      "textures": [
+        "minecraft:item/flint_and_steel"
+      ],
+      "palette_key": "modern_ite:color_palettes/flint_and_steel/steel",
+      "permutations": {
+        "modern_ite_ancient_metal": "modern_ite:color_palettes/flint_and_steel/ancient_metal",
+        "modern_ite_mithril": "modern_ite:color_palettes/flint_and_steel/mithril",
+        "modern_ite_adamantium": "modern_ite:color_palettes/flint_and_steel/adamantium",
+        "modern_ite_vibranium": "modern_ite:color_palettes/flint_and_steel/vibranium"
+      }
+    }
+  ]
+}
