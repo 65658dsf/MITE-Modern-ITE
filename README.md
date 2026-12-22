@@ -8,12 +8,12 @@
 
 为 Minecraft 1.21.1 NeoForge 上的 MITE: Modern 增加极难生物、领主战、装备强化和后期探索。
 
-[![源码版本 0.4.7](https://img.shields.io/badge/version-0.4.7-159b7d?style=flat-square)](docs/release-0.4.7.md)
+[![源码版本 0.4.8-Dev1](https://img.shields.io/badge/version-0.4.8--Dev1-159b7d?style=flat-square)](docs/release-0.4.8-Dev1.md)
 [![CurseForge 下载量](https://img.shields.io/curseforge/dt/1783591?style=flat-square&color=439fa8)](https://www.curseforge.com/minecraft/mc-mods/mite-modern-ite)
 [![NeoForge 21.1.259](https://img.shields.io/badge/NeoForge-21.1.259-f07335?style=flat-square)](gradle.properties)
 [![GitHub Stars](https://img.shields.io/github/stars/65658dsf/MITE-Modern-ITE?style=flat-square&color=e9b44c)](https://github.com/65658dsf/MITE-Modern-ITE/stargazers)
 
-[**📥 下载扩展**](https://www.curseforge.com/minecraft/mc-mods/mite-modern-ite) · [**📖 装备指南**](docs/gear-economy-source.md) · [**📋 更新记录**](docs/release-0.4.7.md) · [**💬 反馈问题**](https://github.com/65658dsf/MITE-Modern-ITE/issues)
+[**📥 下载扩展**](https://www.curseforge.com/minecraft/mc-mods/mite-modern-ite) · [**📖 装备指南**](docs/gear-economy-source.md) · [**📋 更新记录**](docs/release-0.4.8-Dev1.md) · [**💬 反馈问题**](https://github.com/65658dsf/MITE-Modern-ITE/issues)
 
 开发者 **[NingMeng123](https://github.com/65658dsf)**
 
@@ -43,7 +43,7 @@
 2. **安装两个模组**。将 [MITE: Modern 本体](https://www.curseforge.com/minecraft/mc-mods/mite-modern) 和 [ITE 扩展](https://www.curseforge.com/minecraft/mc-mods/mite-modern-ite) 的配套 JAR 一起放进游戏实例的 `mods` 文件夹。
 3. **进入游戏**。在模组列表确认两个模组均已加载，从「MITE: Modern → 配置」查看怪物生成日期与强化规则。
 
-> ITE 0.4.7 需要本体 0.4.7 或更新版本。联机时，客户端和服务端都要安装配套的本体与扩展。
+> ITE 0.4.8-Dev1 需要本体 0.4.8-Dev1 或更新版本。联机时，客户端和服务端都要安装配套的本体与扩展。
 
 ### 版本配套
 
@@ -52,8 +52,8 @@
 | Minecraft | 1.21.1 |
 | 模组加载器 | NeoForge 21.1.259 或更新的 21.1 系列版本 |
 | Java | 21 |
-| 必需前置 | MITE: Modern 0.4.7 或更新版本 |
-| 当前配套文件 | `MITE-Modern-0.4.7.jar` 与 `MITE-Modern-ITE-0.4.7.jar` |
+| 必需前置 | MITE: Modern 0.4.8-Dev1 或更新版本 |
+| 当前配套文件 | `MITE-Modern-0.4.8-Dev1.jar` 与 `MITE-Modern-ITE-0.4.8-Dev1.jar` |
 | 联机安装 | 客户端和服务端均安装本体与 ITE 扩展 |
 
 模组 ID 为 `modern_ite`。扩展依赖 [MITE: Modern 本体](https://github.com/65658dsf/mite-neoforge-1.21.1) 提供的制造、装备成长与刷怪规则。
@@ -156,7 +156,7 @@ JEI 适配版本为 19.57.0.451 所在的 19.x 系列，WitherPlus 适配要求�
 
 ## 📚 更多文档
 
-[镶嵌与强化](docs/gear-economy-source.md) · [生物与领主](docs/mobs-source.md) · [刷怪设置](docs/spawning-settings.md) · [常见问题](#常见问题) · [0.4.7 更新日志](docs/release-0.4.7.md) · [本地开发](#本地开发)
+[镶嵌与强化](docs/gear-economy-source.md) · [生物与领主](docs/mobs-source.md) · [刷怪设置](docs/spawning-settings.md) · [常见问题](#常见问题) · [0.4.8-Dev1 更新日志](docs/release-0.4.8-Dev1.md) · [本地开发](#本地开发)
 
 | 主题 | 文档 |
 | --- | --- |
@@ -165,7 +165,7 @@ JEI 适配版本为 19.57.0.451 所在的 19.x 系列，WitherPlus 适配要求�
 | 装备与生产 | [装备经济](docs/gear-economy-source.md) · [制造耗时](docs/crafting-time.md) · [灯笼维修](docs/lantern-repair.md) |
 | 外观与资源 | [立体宝石](docs/gem-3d-resource-pack.md) · [宝石扫光](docs/gem-item-shine.md) · [模型兼容](docs/model-compatibility.md) · [振金效果](docs/vibranium-runes-and-glint.md) |
 | 配置与验证 | [配置说明](docs/configuration.md) · [刷怪设置](docs/spawning-settings.md) · [接口差异](docs/base-interface-changes.md) · [验收记录](docs/verification.md) |
-| 历史版本 | [0.4.7](docs/release-0.4.7.md) · [0.4.7-Dev3](docs/release-0.4.7-Dev3.md) · [0.4.7-Dev2](docs/release-0.4.7-Dev2.md) · [0.4.7-Dev1](docs/release-0.4.7-Dev1.md) · [0.4.6](docs/release-0.4.6.md) · [0.4.5](docs/release-0.4.5.md) · [0.4.5-Dev2](docs/release-0.4.5-Dev2.md) · [0.4.5-Dev1](docs/release-0.4.5-Dev1.md) · [0.4.4](docs/release-0.4.4.md) · [0.4.4-Dev6](docs/release-0.4.4-Dev6.md) · [0.4.4DEV5](docs/release-0.4.4DEV5.md) · [0.4.4-Dev4](docs/release-0.4.4-Dev4.md) · [0.4.4-Dev3](docs/release-0.4.4-Dev3.md) · [0.4.4DEV2](docs/release-0.4.4DEV2.md) · [0.4.4DEV1](docs/release-0.4.4DEV1.md) · [0.4.3](docs/release-0.4.3.md) · [0.4.2-PreView1](docs/release-0.4.2-PreView1.md) · [0.4.1](docs/release-0.4.1.md) · [0.4.0](docs/release-0.4.0.md) · [0.3.9](docs/release-0.3.9.md) · [0.3.8-bugfix1](docs/release-0.3.8-bugfix1.md) · [0.3.8](docs/release-0.3.8.md) · [0.3.7](docs/release-0.3.7.md) · [0.3.6](docs/release-0.3.6.md) · [0.3.5](docs/release-0.3.5.md) · [0.3.4](docs/release-0.3.4.md) · [0.3.3](docs/release-0.3.3.md) · [0.3.2](docs/release-0.3.2.md) · [0.2.16](docs/release-0.2.16.md) · [0.2.12](docs/release-0.2.12.md) · [0.2.10](docs/release-0.2.10.md) |
+| 历史版本 | [0.4.8-Dev1](docs/release-0.4.8-Dev1.md) · [0.4.7](docs/release-0.4.7.md) · [0.4.7-Dev3](docs/release-0.4.7-Dev3.md) · [0.4.7-Dev2](docs/release-0.4.7-Dev2.md) · [0.4.7-Dev1](docs/release-0.4.7-Dev1.md) · [0.4.6](docs/release-0.4.6.md) · [0.4.5](docs/release-0.4.5.md) · [0.4.5-Dev2](docs/release-0.4.5-Dev2.md) · [0.4.5-Dev1](docs/release-0.4.5-Dev1.md) · [0.4.4](docs/release-0.4.4.md) · [0.4.4-Dev6](docs/release-0.4.4-Dev6.md) · [0.4.4DEV5](docs/release-0.4.4DEV5.md) · [0.4.4-Dev4](docs/release-0.4.4-Dev4.md) · [0.4.4-Dev3](docs/release-0.4.4-Dev3.md) · [0.4.4DEV2](docs/release-0.4.4DEV2.md) · [0.4.4DEV1](docs/release-0.4.4DEV1.md) · [0.4.3](docs/release-0.4.3.md) · [0.4.2-PreView1](docs/release-0.4.2-PreView1.md) · [0.4.1](docs/release-0.4.1.md) · [0.4.0](docs/release-0.4.0.md) · [0.3.9](docs/release-0.3.9.md) · [0.3.8-bugfix1](docs/release-0.3.8-bugfix1.md) · [0.3.8](docs/release-0.3.8.md) · [0.3.7](docs/release-0.3.7.md) · [0.3.6](docs/release-0.3.6.md) · [0.3.5](docs/release-0.3.5.md) · [0.3.4](docs/release-0.3.4.md) · [0.3.3](docs/release-0.3.3.md) · [0.3.2](docs/release-0.3.2.md) · [0.2.16](docs/release-0.2.16.md) · [0.2.12](docs/release-0.2.12.md) · [0.2.10](docs/release-0.2.10.md) |
 
 <a id="本地开发"></a>
 
@@ -184,10 +184,10 @@ Set-Location ..\MITE-Modern-ITE
 .\gradlew.bat runClient
 ```
 
-默认本体依赖路径由 `mod_version` 决定，当前为 `../miteto1.21.1neoforge/build/libs/MITE-Modern-0.4.7.jar`。扩展产物输出到 `build/libs/MITE-Modern-ITE-0.4.7.jar`。也可通过 `miteJar` 指定本体文件。
+默认本体依赖路径由 `mod_version` 决定，当前为 `../miteto1.21.1neoforge/build/libs/MITE-Modern-0.4.8-Dev1.jar`。扩展产物输出到 `build/libs/MITE-Modern-ITE-0.4.8-Dev1.jar`。也可通过 `miteJar` 指定本体文件。
 
 ```powershell
-.\gradlew.bat build "-PmiteJar=D:\Mods\MITE-Modern-0.4.7.jar"
+.\gradlew.bat build "-PmiteJar=D:\Mods\MITE-Modern-0.4.8-Dev1.jar"
 ```
 
 | 命令 | 作用 |
