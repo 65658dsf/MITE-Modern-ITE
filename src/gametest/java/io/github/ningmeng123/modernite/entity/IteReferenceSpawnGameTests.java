@@ -251,23 +251,27 @@ public final class IteReferenceSpawnGameTests {
             h.assertTrue(SpawnPopulation.supportCount(wandering)==0,"Retaliation does not fire before its 160-tick countdown finishes");
             MobAbilities.tick(wandering,state);
             var bats=f.support(wandering);
-            h.assertTrue(bats.size()==4 && state.extremeMemory().supportCooldown==300,"First retaliation calls four bats and starts a 15-second cooldown: "+bats.size());
+            h.assertTrue(bats.size()==4 && state.extremeMemory().supportCooldown==150,"First retaliation calls four bats and starts a 7.5-second cooldown: "+bats.size());
             h.assertTrue(bats.stream().allMatch(bat->bat.getType()==MiteMobs.type(MobKind.GIANT_VAMPIRE_BAT)||bat.getType()==MiteMobs.type(MobKind.NIGHTWING)),"Wandering witch summons only its original large bats/nightwings");
             h.assertTrue(bats.stream().allMatch(bat->bat.getTarget()==player),"All summoned bats inherit the valid retaliation target");
             bats.forEach(Mob::discard);
-            for(int tick=0;tick<161;tick++)MobAbilities.tick(wandering,state);
-            h.assertTrue(f.support(wandering).isEmpty(),"Retaliation during cooldown cannot replace killed bats");
             player.moveTo(site.origin.add(2,0,0));
             MobAbilities.tick(wandering,state);
             h.assertTrue(state.extremeMemory().fleeingPotion==80 && f.support(wandering).isEmpty(),
                     "Escaping still throws a potion but cannot bypass the retaliation cooldown");
             player.moveTo(site.origin.add(20,0,0));
-            for(int tick=0;tick<160;tick++)MobAbilities.tick(wandering,state);
+            for(int tick=2;tick<150;tick++)MobAbilities.tick(wandering,state);
+            h.assertTrue(state.extremeMemory().supportCooldown==1 && f.support(wandering).isEmpty(),"Cooldown still applies at tick 149");
+            player.moveTo(site.origin.add(2,0,0));
+            MobAbilities.tick(wandering,state);
             var second=f.support(wandering);
-            h.assertTrue(second.size()==4,"The next retaliation after cooldown calls four more bats");
+            h.assertTrue(second.size()==4,"Close-range escape can call four more bats at tick 150");
             second.forEach(Mob::discard);
-            for(int tick=0;tick<322;tick++)MobAbilities.tick(wandering,state);
-            h.assertTrue(f.support(wandering).isEmpty(),"The wandering witch cannot replace its eight lifetime summons");
+            player.moveTo(site.origin.add(20,0,0));
+            for(int tick=0;tick<11;tick++)MobAbilities.tick(wandering,state);
+            h.assertTrue(f.support(wandering).isEmpty(),"Pending retaliation cannot bypass the escape cooldown");
+            for(int tick=0;tick<161;tick++)MobAbilities.tick(wandering,state);
+            h.assertTrue(f.support(wandering).size()==4,"A wandering witch can summon again after eight previous bats");
         }
         h.succeed();
     }
@@ -280,20 +284,27 @@ public final class IteReferenceSpawnGameTests {
             var state=(ExtremeMob)lord;var memory=state.extremeMemory();
             lord.setTarget(site.player(20));memory.cursed=true;
             h.assertTrue(site.level.addFreshEntity(lord),"Witch lord joins");
-            for(int wave=1;wave<=3;wave++){
+            for(int wave=1;wave<=4;wave++){
                 MobAbilities.tick(lord,state);
                 var troops=f.support(lord).stream().filter(m->m.getType()!=ExtremeMobs.type(WANDERING_WITCH)).toList();
-                h.assertTrue(troops.size()==4 && memory.batSpiderSummons==4*wave,"Only the four mixed troops spend the limit, wave "+wave);
+                h.assertTrue(troops.size()==4 && memory.supportCooldown==150,"Four mixed troops start a 150-tick cooldown, wave "+wave);
                 h.assertTrue(troops.stream().filter(m->m.getType()==MiteMobs.type(MobKind.VAMPIRE_BAT)).count()==2
                         &&troops.stream().filter(m->m.getType()==EntityType.SPIDER||m.getType()==EntityType.CAVE_SPIDER).count()==2,
-                        "Both bats and spiders share the same budget");
+                        "Bats and spiders share a single four-mob wave");
                 troops.forEach(Mob::discard);
                 if(wave==1){
                     var saved=new CompoundTag();lord.saveWithoutId(saved);
                     Mob copy=site.mob(ExtremeMobs.type(WITCH_LORD));copy.load(saved);
                     var loaded=((ExtremeMob)copy).extremeMemory();
-                    h.assertTrue(loaded.batSpiderSummons==4 && loaded.supportCooldown==300 && loaded.summons==1,
-                            "The two summon counters and bat/spider cooldown survive reload");
+                    h.assertTrue(loaded.supportCooldown==150 && loaded.summons==1,
+                            "The independent wandering-witch count and bat/spider cooldown survive reload");
+                    var legacy=saved.getCompound("ModernIteAbilities");
+                    legacy.putInt("BatSpiderSummons",12);
+                    legacy.putInt("SupportCooldown",300);
+                    copy.load(saved);
+                    h.assertTrue(loaded.supportCooldown==150,"Old witch cooldowns cannot exceed 150 ticks after loading");
+                    var updated=new CompoundTag();copy.saveWithoutId(updated);
+                    h.assertFalse(updated.getCompound("ModernIteAbilities").contains("BatSpiderSummons"),"Old lifetime counts are dropped");
                     var ally=f.support(lord).getFirst();
                     ally.setTarget(null);
                     lord.getPersistentData().putLong("modern_ite:witch_next_summon",site.level.getGameTime());
@@ -301,22 +312,21 @@ public final class IteReferenceSpawnGameTests {
                     h.assertTrue(ally.getTarget()==lord.getTarget() && f.support(lord).size()==1,
                             "An ally can reacquire the lord's target during bat/spider cooldown");
                 }
-                for(int tick=1;tick<300;tick++){
+                for(int tick=1;tick<150;tick++){
                     MobAbilities.tick(lord,state);
                     if(wave==1&&tick==20)h.assertTrue(memory.summons==2,"The second wandering witch arrives during bat/spider cooldown");
                 }
                 var remaining=f.support(lord);
                 h.assertTrue(remaining.size()==2 && remaining.stream().allMatch(m->m.getType()==ExtremeMobs.type(WANDERING_WITCH)),
-                        "No bat or spider returns before tick 300");
+                        "No bat or spider returns before tick 150");
             }
-            MobAbilities.tick(lord,state);
-            h.assertTrue(f.support(lord).size()==2 && memory.batSpiderSummons==12,"After twelve mixed summons only the two witches remain");
+            h.assertTrue(memory.summons==2,"Four mixed waves do not change the two-witch limit");
         }
         h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="reference_ite_spawns")
-    public static void mixedSummonsCountOnlySuccessfulJoins(GameTestHelper h) {
+    public static void mixedSummonsRespectLivePopulationAndRefillVacatedSlots(GameTestHelper h) {
         try(Fixture f=new Fixture(h)){
             var site=f.site;site.date(224,224,true);
             Mob lord=site.mob(ExtremeMobs.type(WITCH_LORD));
@@ -327,15 +337,18 @@ public final class IteReferenceSpawnGameTests {
             f.preset.set("blood_moon_local_hostile_limit",3);
             MobAbilities.witchSupportTick(lord);
             var first=f.support(lord);
-            h.assertTrue(first.size()==2 && memory.batSpiderSummons==2 && memory.supportCooldown==300,
-                    "A partial wave spends only its two admitted slots and starts the cooldown");
-            first.forEach(Mob::discard);
+            h.assertTrue(first.size()==2 && memory.supportCooldown==150,"A partial wave still starts the cooldown");
             f.preset.set("local_hostile_limit",32);
             f.preset.set("blood_moon_local_hostile_limit",48);
-            memory.batSpiderSummons=11;memory.supportCooldown=0;
+            for(int expected:List.of(6,8,8)){
+                memory.supportCooldown=0;
+                MobAbilities.witchSupportTick(lord);
+                h.assertTrue(f.support(lord).size()==expected,"At most eight followers can be alive, expected "+expected);
+            }
+            first.forEach(Mob::discard);
+            memory.supportCooldown=0;
             MobAbilities.witchSupportTick(lord);
-            h.assertTrue(f.support(lord).size()==1 && memory.batSpiderSummons==12,
-                    "A wave cannot overshoot the one remaining slot");
+            h.assertTrue(f.support(lord).size()==8,"Vacated slots can be filled on a later wave");
         }
         h.succeed();
     }

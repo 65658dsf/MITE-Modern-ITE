@@ -272,7 +272,10 @@ public final class ExtremeMobs {
         @Override public boolean canBeLeader(){return false;}
         @Override public boolean checkSpawnRules(LevelAccessor l,MobSpawnType reason){return MobAbilities.spawnRules(this,kind,l,reason);}
         @Override public void addAdditionalSaveData(CompoundTag t){super.addAdditionalSaveData(t);memory.write(t,registryAccess());}
-        @Override public void readAdditionalSaveData(CompoundTag t){super.readAdditionalSaveData(t);memory.read(t,registryAccess());}
+        @Override public void readAdditionalSaveData(CompoundTag t){
+            super.readAdditionalSaveData(t);memory.read(t,registryAccess());
+            memory.supportCooldown=Math.min(memory.supportCooldown,MobAbilities.BAT_SPIDER_INTERVAL);
+        }
     }
     public static class GhastVariant extends Ghast implements ExtremeMob {
         private final ExtremeKind kind;private final MobMemory memory=new MobMemory();

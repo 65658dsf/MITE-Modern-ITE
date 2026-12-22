@@ -67,11 +67,11 @@
 | black_infernal_creeper | 黑暗地狱苦力怕 | EntityBlackInfernalCreeper | 自然；33天起，主世界 | 专属生命曲线，半径 40 格的球形爆坑分帧破坏。同维度 1000 格内可见[黑白闪和顿帧](infernal-creeper-fire.md#爆炸特效与死亡镜头)，256 格内可见蘑菇云。被直接炸死后，等烟云散尽再显示结算。普通方块和生物无掉落，箱子、熔炉、发射器等容器只掉出内部物品，保留天然试炼容器规则。直接炸死玩家同样有 5% 概率生成玩家僵尸并保管真实死亡物品，未生成或失败时正常掉落。玩家击杀掉复活传送阵 |
 | flash_creeper | 闪光苦力怕 | EntityFlashCreeper | 自然；通用维度 | 爆炸可见范围施加100 tick白屏闪光，最后30 tick渐退 |
 | wither_creeper | 凋零苦力怕 | EntityWitherCreeper | 自然；通用维度 | 爆炸可见范围施加160 tick凋零 |
-| witch_lord | 女巫领主 | EntityWitchLord | 自然；至少96天，主世界/地底；挑战随从 | 370 基础生命、25 tick 投药。蝙蝠和蜘蛛每次合计最多 4 只，冷却 15 秒，累计最多 12 只。另可召唤最多 2 名流浪女巫，保留附近女巫数量检查 |
+| witch_lord | 女巫领主 | EntityWitchLord | 自然；至少96天，主世界/地底；挑战随从 | 370 基础生命、25 tick 投药。蝙蝠和蜘蛛每次合计最多 4 只，冷却 7.5 秒，无累计上限。另可召唤最多 2 名流浪女巫，保留附近女巫数量检查 |
 | red_ghoul | 红色食尸鬼 | EntityRedGhoul | 自然；通用维度 | 攻击玩家/牲畜，命中12倍鼠标输入灵敏度120 tick；源为非亡灵生物 |
 | dark_iron_golem | 暗黑铁傀儡 | EntityDarkIronGolem | 自然；33天起，下界/地底 | 专属生命/双倍攻击公式、最终向上速度固定15；只受镐、爆炸、溺水和雪球伤害 |
 | zombie_lord | 僵尸领主 | ITE EntityZombieLord + Extreme 对应 Mixin | 自然；33天起；尸皇随从 | 按用户要求改持振金战锤，全套振金甲保留出生随机附魔与磨损、地底随机提高锋利／保护；免缴械、专属曲线生命、钻石奖励及四类召援，见[zombie-lord.md](zombie-lord.md) |
-| wandering_witch | 流浪女巫 | ITE EntityWanderingWitch + Extreme 对应 Mixin | 自然；主世界/地底默认65天，物种日期可改；尸皇/女巫领主随从 | 100 基础生命、50 tick 投药、逃跑减速、真实诅咒。反击和近身逃跑共用 15 秒冷却，每次最多召唤 4 只蝙蝠，累计最多 8 只 |
+| wandering_witch | 流浪女巫 | ITE EntityWanderingWitch + Extreme 对应 Mixin | 自然；主世界/地底默认65天，物种日期可改；尸皇/女巫领主随从 | 100 基础生命、50 tick 投药、逃跑减速、真实诅咒。反击和近身逃跑召唤蝙蝠共用 7.5 秒冷却，每次最多 4 只，无累计上限 |
 | zombie_pigman_lord | 僵尸猪人领主 | ITE EntityZombiePigmanLord + Extreme 对应 Mixin | 自然；下界独立候选，服从统一日期；普通猪人不额外转换 | 振金整装、免缴械、石英奖励；保留父类最终生效的固定生命基线 |
 | annihilation_skeleton | 湮灭骷髅 | ITE EntityAnnihilationSkeleton + Extreme 对应 Mixin | 自然；主世界33天起额外1/4，下界/地底；刷怪蛋 | 紫黑逆向传送环与烟雾、30基础生命、80点固定基础攻击伤害、精金护甲、仅玩家直接近战可伤、受攻击后计时消失、免药水/击退 |
 

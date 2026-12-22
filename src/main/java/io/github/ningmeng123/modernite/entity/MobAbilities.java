@@ -520,24 +520,9 @@ public final class MobAbilities {
         cloud.addEffect(new MobEffectInstance(MobEffects.HARM,1,1));level.addFreshEntity(cloud);
         mob.playSound(SoundEvents.ENDER_DRAGON_SHOOT,1,.85F);
     }
-    private static final int BAT_SPIDER_INTERVAL = 15 * 20;
+    static final int BAT_SPIDER_INTERVAL = 150; // 7.5 seconds
     private static final int BAT_SPIDER_BATCH = 4;
-    private static final int WITCH_SUPPORT_CHECK = 8 * 20;
-
-    // The lord's separate wandering-witch call owns the ordinary summons and cooldown fields.
-    private static int batSpiderBatch(ExtremeMob witch){
-        var memory=witch.extremeMemory();
-        if(memory.supportCooldown>0)return 0;
-        int limit=witch.extremeKind()==WITCH_LORD?12:8;
-        return Math.min(BAT_SPIDER_BATCH,limit-memory.batSpiderSummons);
-    }
-
-    private static void recordBatSpiderSummon(ExtremeMob witch,int count){
-        if(count<=0)return;
-        var memory=witch.extremeMemory();
-        memory.batSpiderSummons+=count;
-        memory.supportCooldown=BAT_SPIDER_INTERVAL;
-    }
+    private static final int WITCH_TARGET_REFRESH = 8 * 20;
 
     public static void witchSupportTick(Mob witch){
         if(IteReferenceSpawns.enabled()&&!(witch instanceof ExtremeMob)){referenceWolfTick(witch);return;}
@@ -547,25 +532,21 @@ public final class MobAbilities {
         // Preserve the old target refresh cadence even while the mixed summons are on cooldown.
         boolean refresh=data.getLong("modern_ite:witch_next_summon")<=now;
         var variant=witch instanceof ExtremeMobs.WitchVariant caster?caster:null;
-        int batch=variant!=null?batSpiderBatch(variant):(refresh?4:0);
-        if(!refresh&&batch<=0)return;
+        boolean ready=variant!=null?variant.extremeMemory().supportCooldown==0:refresh;
+        if(!refresh&&!ready)return;
         var minions=level.getEntitiesOfClass(Mob.class,witch.getBoundingBox().inflate(48,24,48),m->m.isAlive()
             &&m.getPersistentData().hasUUID(SpawnPopulation.SUMMONER)&&m.getPersistentData().getUUID(SpawnPopulation.SUMMONER).equals(witch.getUUID()));
         if(refresh){
-            data.putLong("modern_ite:witch_next_summon",now+WITCH_SUPPORT_CHECK);
+            data.putLong("modern_ite:witch_next_summon",now+WITCH_TARGET_REFRESH);
             for(var minion:minions)if(minion.getTarget()!=target)minion.setTarget(target);
         }
-        if(batch<=0)return;
-        int room=Math.min(8-minions.size(),batch);
-        int added=0;
+        if(!ready)return;
+        int room=Math.min(8-minions.size(),BAT_SPIDER_BATCH);
         for(int i=0;i<room;i++){
             String type=i%2==0?"mite:vampire_bat":witch.getRandom().nextBoolean()?"minecraft:spider":"minecraft:cave_spider";
-            if(summonId(witch,type,1)!=null)added++;
+            summonId(witch,type,1);
         }
-        if(variant!=null){
-            if(added>0)recordBatSpiderSummon(variant,added);
-            else variant.extremeMemory().supportCooldown=WITCH_SUPPORT_CHECK;
-        }
+        if(variant!=null)variant.extremeMemory().supportCooldown=BAT_SPIDER_INTERVAL;
     }
     private static boolean validWitchTarget(Mob witch,Player target){
         return target!=null&&target.isAlive()&&!target.isSpectator()&&!target.isCreative()&&target.level()==witch.level();
@@ -624,14 +605,14 @@ public final class MobAbilities {
         int countdown=data.getInt("modern_ite:reference_bat_countdown");
         if(countdown>0){
             data.putInt("modern_ite:reference_bat_countdown",--countdown);
-            if(countdown==0)referenceWanderingBats(witch);
+            if(countdown==0)referenceWanderingBats(witch,memory);
         }else if(witch.getLastHurtByMob() instanceof Player player&&validWitchTarget(witch,player)){
             data.putUUID("modern_ite:reference_bat_target",player.getUUID());data.putInt("modern_ite:reference_bat_countdown",160);
         }
         Player close=level.getNearestPlayer(witch,4);
         if(validWitchTarget(witch,close)&&memory.fleeingPotion==0){
             close.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,20+witch.getRandom().nextInt(30)));
-            throwPotion(witch,close);referenceWanderingBats(witch);memory.fleeingPotion=80;
+            throwPotion(witch,close);referenceWanderingBats(witch,memory);memory.fleeingPotion=80;
         }
         Player near=level.getNearestPlayer(witch,32);
         if(!memory.cursed&&near instanceof ServerPlayer player&&validWitchTarget(witch,player)&&player.hasLineOfSight(witch)){
@@ -640,20 +621,16 @@ public final class MobAbilities {
             memory.cursed=true;
         }
     }
-    private static void referenceWanderingBats(Mob witch){
+    private static void referenceWanderingBats(Mob witch,MobMemory memory){
+        if(memory.supportCooldown>0)return;
         ServerLevel level=(ServerLevel)witch.level();var data=witch.getPersistentData();
         Player target=data.hasUUID("modern_ite:reference_bat_target")?level.getPlayerByUUID(data.getUUID("modern_ite:reference_bat_target")):null;
         if(!validWitchTarget(witch,target))return;
-        var caster=(ExtremeMob)witch;
-        int batch=batSpiderBatch(caster);
-        if(batch<=0)return;
-        int room=Math.min(batch,8-SpawnPopulation.supportCount(witch));
-        int added=0;
+        int room=Math.min(BAT_SPIDER_BATCH,8-SpawnPopulation.supportCount(witch));
         for(int i=0;i<room;i++){
             String id=witch.getRandom().nextInt(10)>8?"mite:nightwing":"mite:giant_vampire_bat";
-            if(summonReferenceBat(witch,target,id))added++;
+            if(summonReferenceBat(witch,target,id))memory.supportCooldown=BAT_SPIDER_INTERVAL;
         }
-        recordBatSpiderSummon(caster,added);
     }
     private static boolean summonReferenceBat(Mob witch,Player target,String id){
         ServerLevel level=(ServerLevel)witch.level();Entity entity=BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).create(level);
