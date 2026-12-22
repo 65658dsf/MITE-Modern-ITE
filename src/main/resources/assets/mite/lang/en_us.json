@@ -2,5 +2,5 @@
   "item.mite.smithing_template.equipment_upgrade.base_slot_description": "Place the metal equipment or phantom blade to upgrade here",
   "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "Add the required ingots for equipment. Use 2 ancient metal ingots to upgrade an iron phantom blade or 2 blocks of the target metal for other blades",
   "jei.mite.material_upgrade_time": "%s s at minimum table tier (level %s)",
-  "jei.mite.material_upgrade_preservation": "Preserves quality, enchantments, progression and proportional wear. Table tier, player level and Clumsiness affect upgrade time."
+  "jei.mite.material_upgrade_preservation": "Preserves quality, enchantments, progression and proportional wear. Vibranium tables always take 1.25 s. Level and Clumsiness affect other tiers."
 }

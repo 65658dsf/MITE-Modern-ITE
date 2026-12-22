@@ -186,7 +186,7 @@ public final class ClubSmithingGameTests {
                         && session.menu.getSlot(2).getItem().getCount() == 4, "Preview consumes or modifies no input");
                 session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
                 int period = TimedSmithingController.period(session.player, session.menu);
-                h.assertValueEqual(period, 13, "The vibranium table halves the 25-tick baseline, rounded up to a complete tick");
+                h.assertValueEqual(period, 25, "Even low-difficulty club upgrades take 25 ticks at a vibranium table");
                 h.assertTrue(TimedSmithingController.isActive(session.player) && session.menu.getCarried().isEmpty(),
                         "Picking up the preview starts manufacturing rather than delivering an instant upgrade");
                 for (int tick = 1; tick < period; tick++) TimedSmithingController.tick(session.player);

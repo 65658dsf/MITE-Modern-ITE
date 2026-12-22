@@ -7,10 +7,13 @@ import io.github.ningmeng123.mite.crafting.MaterialAnvilRules;
 import io.github.ningmeng123.mite.crafting.MaterialUpgradeRequirements;
 import io.github.ningmeng123.mite.crafting.SmithingTableTier;
 import io.github.ningmeng123.mite.crafting.TimedSmithingController;
+import io.github.ningmeng123.mite.curse.CurseState;
+import io.github.ningmeng123.mite.curse.R196Curse;
 import io.github.ningmeng123.mite.data.MaterialUpgradeRecipes;
 import io.github.ningmeng123.mite.item.EquipmentDurability;
 import io.github.ningmeng123.mite.progression.GearProgress;
 import io.github.ningmeng123.mite.progression.GearProgression;
+import io.github.ningmeng123.mite.registry.MiteAttachments;
 import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.registry.MiteUpgradeTemplates;
 import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.Quality;
@@ -144,6 +147,8 @@ public final class ToolSmithingGameTests {
     @GameTest(template = "gear_empty")
     public static void pickaxeChainWaitsForCompletionAndConsumesEachExactMaterialPayment(GameTestHelper h) {
         try (SmithingSession session = new SmithingSession(h)) {
+            PlayerExperience.setLevels(session.player, 40);
+            session.player.setData(MiteAttachments.CURSE_STATE, new CurseState(R196Curse.CLUMSINESS.id(), true));
             ItemStack current = new ItemStack(Items.IRON_PICKAXE);
             EquipmentDurability.setQuality(current, Quality.FINE);
             current.set(DataComponents.CUSTOM_NAME, Component.literal("NingMeng123 continuous pickaxe"));
@@ -162,7 +167,8 @@ public final class ToolSmithingGameTests {
                 h.assertTrue(session.menu.getSlot(3).getItem().is(target), "Each step has a valid native smithing preview");
                 int period = TimedSmithingController.period(session.player, session.menu);
                 session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
-                h.assertTrue(period > 0 && TimedSmithingController.isActive(session.player), "Taking a tool preview starts timed smithing");
+                h.assertValueEqual(period, 25, "Level and Clumsiness do not change vibranium table time for " + material);
+                h.assertTrue(TimedSmithingController.isActive(session.player), "Taking a tool preview starts timed smithing");
                 for (int tick = 1; tick < period; tick++) TimedSmithingController.tick(session.player);
                 h.assertTrue(session.menu.getCarried().isEmpty() && ItemStack.matches(session.menu.getSlot(1).getItem(), before)
                                 && session.menu.getSlot(0).getItem().getCount() == 1

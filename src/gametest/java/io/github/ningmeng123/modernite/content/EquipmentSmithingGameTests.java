@@ -222,15 +222,17 @@ public final class EquipmentSmithingGameTests {
 
     @GameTest(template = "gear_empty")
     public static void inheritedQualityDoesNotChangeSmithingTime(GameTestHelper h) {
-        Item target = item("mite:vibranium_chestplate");
+        Item target = item("mite:adamantium_chestplate");
         var page = SmithingJeiRecipes.index(h.getLevel()).recipes().stream()
                 .filter(recipe -> recipe.output().is(target)).findFirst().orElseThrow();
-        try (SmithingSession session = new SmithingSession(h)) {
-            int expected = page.durationTicks(SmithingTableTier.VIBRANIUM, session.player.experienceLevel, false);
+        // A fixed-duration table would hide any regression in the inherited quality multiplier.
+        try (SmithingSession session = new SmithingSession(h, SmithingTableTier.ADAMANTIUM)) {
+            int expected = page.durationTicks(SmithingTableTier.ADAMANTIUM, session.player.experienceLevel, false);
+            h.assertTrue(expected > 25, "The adamantium table still uses recipe difficulty");
             session.menu.getSlot(SmithingMenu.TEMPLATE_SLOT).set(template());
-            session.menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).set(new ItemStack(ingot("vibranium"), 7));
+            session.menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).set(new ItemStack(ingot("adamantium"), 8));
             for (Quality quality : Quality.values()) {
-                ItemStack source = new ItemStack(item("mite:adamantium_chestplate"));
+                ItemStack source = new ItemStack(item("mite:mithril_chestplate"));
                 EquipmentDurability.setQuality(source, quality);
                 session.menu.getSlot(SmithingMenu.BASE_SLOT).set(source);
                 ItemStack preview = session.menu.getSlot(SmithingMenu.RESULT_SLOT).getItem();
@@ -239,6 +241,19 @@ public final class EquipmentSmithingGameTests {
                 h.assertValueEqual(TimedSmithingController.period(session.player, session.menu), expected,
                         "Smithing time matches JEI even when inheriting " + quality);
             }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
+    public static void vibraniumSmithingAlwaysShowsTwentyFiveTicksInJei(GameTestHelper h) {
+        var table = SmithingTableTier.VIBRANIUM;
+        h.assertValueEqual(table.timeReductionDivisor(), 0, "JEI must not advertise a percentage reduction for fixed time");
+        var pages = SmithingJeiRecipes.index(h.getLevel()).recipes();
+        h.assertFalse(pages.isEmpty(), "Material upgrades are indexed");
+        for (var page : pages) {
+            h.assertValueEqual(page.durationTicks(table, 0, false), 25, "Vibranium table time for " + page.source().id());
+            h.assertValueEqual(page.durationTicks(table, 40, true), 25, "Level and Clumsiness cannot change the fixed time");
         }
         h.succeed();
     }
@@ -268,7 +283,8 @@ public final class EquipmentSmithingGameTests {
                 int period = TimedSmithingController.period(session.player, session.menu);
                 if (shift) session.menu.quickMoveStack(session.player, 3);
                 else session.menu.clicked(3, 0, ClickType.PICKUP, session.player);
-                h.assertTrue(period > 0 && TimedSmithingController.isActive(session.player), "The real menu starts a full manufacturing period");
+                h.assertValueEqual(period, 25, "Vibranium armor upgrades take exactly 25 ticks");
+                h.assertTrue(TimedSmithingController.isActive(session.player), "The real menu starts a full manufacturing period");
                 for (int tick = 1; tick < period; tick++) TimedSmithingController.tick(session.player);
                 h.assertTrue(session.menu.getCarried().isEmpty() && session.player.getInventory().countItem(target) == 0
                                 && ItemStack.matches(session.menu.getSlot(1).getItem(), before)
@@ -393,6 +409,10 @@ public final class EquipmentSmithingGameTests {
         private final BlockState previous;
 
         private SmithingSession(GameTestHelper helper) {
+            this(helper, SmithingTableTier.VIBRANIUM);
+        }
+
+        private SmithingSession(GameTestHelper helper, SmithingTableTier tier) {
             this.helper = helper;
             var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "armor-smithing-ui"), false);
             player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
@@ -408,7 +428,7 @@ public final class EquipmentSmithingGameTests {
             player.getFoodData().setFoodLevel(6);
             table = helper.absolutePos(new BlockPos(1, 1, 1));
             previous = helper.getLevel().getBlockState(table);
-            helper.getLevel().setBlockAndUpdate(table, SmithingTableTier.VIBRANIUM.block().defaultBlockState());
+            helper.getLevel().setBlockAndUpdate(table, tier.block().defaultBlockState());
             menu = new SmithingMenu(39, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), table));
             player.containerMenu = menu;
         }
