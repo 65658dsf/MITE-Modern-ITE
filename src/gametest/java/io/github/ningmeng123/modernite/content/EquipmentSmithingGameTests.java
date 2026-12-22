@@ -221,6 +221,29 @@ public final class EquipmentSmithingGameTests {
     }
 
     @GameTest(template = "gear_empty")
+    public static void inheritedQualityDoesNotChangeSmithingTime(GameTestHelper h) {
+        Item target = item("mite:vibranium_chestplate");
+        var page = SmithingJeiRecipes.index(h.getLevel()).recipes().stream()
+                .filter(recipe -> recipe.output().is(target)).findFirst().orElseThrow();
+        try (SmithingSession session = new SmithingSession(h)) {
+            int expected = page.durationTicks(SmithingTableTier.VIBRANIUM, session.player.experienceLevel, false);
+            session.menu.getSlot(SmithingMenu.TEMPLATE_SLOT).set(template());
+            session.menu.getSlot(SmithingMenu.ADDITIONAL_SLOT).set(new ItemStack(ingot("vibranium"), 7));
+            for (Quality quality : Quality.values()) {
+                ItemStack source = new ItemStack(item("mite:adamantium_chestplate"));
+                EquipmentDurability.setQuality(source, quality);
+                session.menu.getSlot(SmithingMenu.BASE_SLOT).set(source);
+                ItemStack preview = session.menu.getSlot(SmithingMenu.RESULT_SLOT).getItem();
+                h.assertTrue(preview.is(target) && EquipmentDurability.quality(preview) == quality,
+                        "The upgraded chestplate inherits " + quality);
+                h.assertValueEqual(TimedSmithingController.period(session.player, session.menu), expected,
+                        "Smithing time matches JEI even when inheriting " + quality);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "gear_empty")
     public static void nativeSmithingPaysFourForVibraniumHelmetAndSevenForChestplateAtCompletion(GameTestHelper h) {
         try (SmithingSession session = new SmithingSession(h)) {
             for (String slot : List.of("helmet", "chestplate")) {

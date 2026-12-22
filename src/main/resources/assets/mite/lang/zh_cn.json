@@ -1,4 +1,6 @@
 {
   "item.mite.smithing_template.equipment_upgrade.base_slot_description": "放入要升级的金属装备或幻灵刃",
-  "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "装备升级放入所需的金属锭。铁幻灵刃升级用 2 个远古金属锭，其他幻灵刃升级用 2 个目标金属块"
+  "item.mite.smithing_template.equipment_upgrade.additions_slot_description": "装备升级放入所需的金属锭。铁幻灵刃升级用 2 个远古金属锭，其他幻灵刃升级用 2 个目标金属块",
+  "jei.mite.material_upgrade_time": "最低阶锻造台耗时 %s 秒（玩家 %s 级）",
+  "jei.mite.material_upgrade_preservation": "保留原装备品质、附魔、成长数据与磨损比例。锻造台等级、玩家等级和笨拙诅咒会影响升级耗时。"
 }
