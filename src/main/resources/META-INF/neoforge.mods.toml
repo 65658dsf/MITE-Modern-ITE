@@ -27,7 +27,7 @@ side="BOTH"
 [[dependencies.modern_ite]]
 modId="mite"
 type="required"
-versionRange="[0.4.7-Dev1,)"
+versionRange="[0.4.7,)"
 ordering="AFTER"
 side="BOTH"
 [[dependencies.modern_ite]]

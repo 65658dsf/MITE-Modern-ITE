@@ -30,6 +30,7 @@ import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -195,7 +196,20 @@ public final class EconomyGameTests {
         var saved = new CompoundTag(); villager.saveWithoutId(saved);
         var restored = new Villager(EntityType.VILLAGER, h.getLevel()); restored.load(saved);
         h.assertTrue(restored.getOffers().size() == count && restored.getOffers().getLast().getUses() == 1, "Saved source stock and uses survive real entity NBT");
-        restored.restock(); h.assertTrue(restored.getOffers().size() == count && restored.getOffers().getLast().getUses() == 0, "Native restock refreshes the source offers without duplicating them");
+        var clock = (ServerLevelData)h.getLevel().getLevelData();
+        long start = clock.getGameTime();
+        try {
+            clock.setGameTime(start + 47_999);
+            restored.restock();
+            h.assertValueEqual(restored.getOffers().getLast().getUses(), 1, "Reloaded stock cannot refill before forty minutes");
+            clock.setGameTime(start + 48_000);
+            h.assertTrue(restored.shouldRestock(), "Reloaded stock becomes eligible after forty minutes");
+            restored.restock();
+            h.assertValueEqual(restored.getOffers().size(), count, "Restock does not duplicate source offers");
+            h.assertValueEqual(restored.getOffers().getLast().getUses(), 0, "Native restock refreshes the source offers");
+        } finally {
+            clock.setGameTime(start);
+        }
         villager.discard(); restored.discard(); h.succeed();
     }
     @GameTest(template = "gear_empty")
