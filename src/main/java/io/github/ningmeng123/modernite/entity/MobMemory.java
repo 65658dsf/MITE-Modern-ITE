@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 public final class MobMemory {
     public boolean initialized, entourage, mirrored, exchangerTried;
     public int clock, summons, cooldown, supportCooldown, phaseCharges = 3, phaseMaximum = 3, stage, fleeingPotion;
-    public int bats;
+    public int bats, batSpiderSummons;
     public boolean cursed;
     public String mimicName = "";
     public ItemStack spare = ItemStack.EMPTY;
@@ -21,6 +21,7 @@ public final class MobMemory {
         t.putBoolean("Mirrored", mirrored); t.putBoolean("ExchangerTried", exchangerTried);
         t.putInt("Clock",clock); t.putInt("Summons",summons); t.putInt("Cooldown",cooldown);
         t.putInt("SupportCooldown",supportCooldown);
+        if(batSpiderSummons>0)t.putInt("BatSpiderSummons",batSpiderSummons);
         t.putInt("PhaseCharges",phaseCharges); t.putInt("PhaseMaximum",phaseMaximum); t.putInt("Stage",stage);
         t.putInt("Bats", bats); t.putBoolean("Cursed",cursed); t.putInt("FleeingPotion",fleeingPotion);
         t.putString("MimicName", mimicName);
@@ -34,6 +35,7 @@ public final class MobMemory {
         exchangerTried=t.getBoolean("ExchangerTried"); clock=t.getInt("Clock"); summons=t.getInt("Summons");
         cooldown=t.getInt("Cooldown"); phaseMaximum=Math.clamp(t.getInt("PhaseMaximum"),2,4);
         supportCooldown=Math.max(0,t.getInt("SupportCooldown"));
+        batSpiderSummons=Math.max(0,t.getInt("BatSpiderSummons"));
         phaseCharges=Math.clamp(t.getInt("PhaseCharges"),0,phaseMaximum); stage=t.getInt("Stage");
         bats=t.getInt("Bats"); cursed=t.getBoolean("Cursed"); fleeingPotion=t.getInt("FleeingPotion");
         mimicName=t.getString("MimicName"); spare=ItemStack.parseOptional(registry,t.getCompound("Spare"));

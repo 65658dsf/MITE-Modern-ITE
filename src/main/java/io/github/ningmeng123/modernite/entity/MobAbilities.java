@@ -520,21 +520,52 @@ public final class MobAbilities {
         cloud.addEffect(new MobEffectInstance(MobEffects.HARM,1,1));level.addFreshEntity(cloud);
         mob.playSound(SoundEvents.ENDER_DRAGON_SHOOT,1,.85F);
     }
+    private static final int BAT_SPIDER_INTERVAL = 15 * 20;
+    private static final int BAT_SPIDER_BATCH = 4;
+    private static final int WITCH_SUPPORT_CHECK = 8 * 20;
+
+    // The lord's separate wandering-witch call owns the ordinary summons and cooldown fields.
+    private static int batSpiderBatch(ExtremeMob witch){
+        var memory=witch.extremeMemory();
+        if(memory.supportCooldown>0)return 0;
+        int limit=witch.extremeKind()==WITCH_LORD?12:8;
+        return Math.min(BAT_SPIDER_BATCH,limit-memory.batSpiderSummons);
+    }
+
+    private static void recordBatSpiderSummon(ExtremeMob witch,int count){
+        if(count<=0)return;
+        var memory=witch.extremeMemory();
+        memory.batSpiderSummons+=count;
+        memory.supportCooldown=BAT_SPIDER_INTERVAL;
+    }
+
     public static void witchSupportTick(Mob witch){
         if(IteReferenceSpawns.enabled()&&!(witch instanceof ExtremeMob)){referenceWolfTick(witch);return;}
         if(!(witch.level() instanceof ServerLevel level)||!(witch.getTarget() instanceof Player target)
                 ||!target.isAlive()||witch.distanceToSqr(target)>1024)return;
         long now=level.getGameTime();var data=witch.getPersistentData();
-        if(data.getLong("modern_ite:witch_next_summon")>now)return;
-        data.putLong("modern_ite:witch_next_summon",now+160);
+        // Preserve the old target refresh cadence even while the mixed summons are on cooldown.
+        boolean refresh=data.getLong("modern_ite:witch_next_summon")<=now;
+        var variant=witch instanceof ExtremeMobs.WitchVariant caster?caster:null;
+        int batch=variant!=null?batSpiderBatch(variant):(refresh?4:0);
+        if(!refresh&&batch<=0)return;
         var minions=level.getEntitiesOfClass(Mob.class,witch.getBoundingBox().inflate(48,24,48),m->m.isAlive()
-            &&m.getPersistentData().hasUUID("modern_ite:summoner")&&m.getPersistentData().getUUID("modern_ite:summoner").equals(witch.getUUID()));
-        int room=8-minions.size();
-        for(int i=0;i<Math.min(room,4);i++){
-            String type=i%2==0?"mite:vampire_bat":witch.getRandom().nextBoolean()?"minecraft:spider":"minecraft:cave_spider";
-            summonId(witch,type,1);
+            &&m.getPersistentData().hasUUID(SpawnPopulation.SUMMONER)&&m.getPersistentData().getUUID(SpawnPopulation.SUMMONER).equals(witch.getUUID()));
+        if(refresh){
+            data.putLong("modern_ite:witch_next_summon",now+WITCH_SUPPORT_CHECK);
+            for(var minion:minions)if(minion.getTarget()!=target)minion.setTarget(target);
         }
-        for(var minion:minions)if(minion.getTarget()!=target)minion.setTarget(target);
+        if(batch<=0)return;
+        int room=Math.min(8-minions.size(),batch);
+        int added=0;
+        for(int i=0;i<room;i++){
+            String type=i%2==0?"mite:vampire_bat":witch.getRandom().nextBoolean()?"minecraft:spider":"minecraft:cave_spider";
+            if(summonId(witch,type,1)!=null)added++;
+        }
+        if(variant!=null){
+            if(added>0)recordBatSpiderSummon(variant,added);
+            else variant.extremeMemory().supportCooldown=WITCH_SUPPORT_CHECK;
+        }
     }
     private static boolean validWitchTarget(Mob witch,Player target){
         return target!=null&&target.isAlive()&&!target.isSpectator()&&!target.isCreative()&&target.level()==witch.level();
@@ -587,7 +618,7 @@ public final class MobAbilities {
         }
         return count;
     }
-    /** ITE wandering witches call eight bats only after retaliation or the close-range escape action. */
+    /** ITE wandering witches call bats only after retaliation or the close-range escape action. */
     private static void referenceWanderingTick(Mob witch,MobMemory memory){
         ServerLevel level=(ServerLevel)witch.level();var data=witch.getPersistentData();
         int countdown=data.getInt("modern_ite:reference_bat_countdown");
@@ -613,19 +644,28 @@ public final class MobAbilities {
         ServerLevel level=(ServerLevel)witch.level();var data=witch.getPersistentData();
         Player target=data.hasUUID("modern_ite:reference_bat_target")?level.getPlayerByUUID(data.getUUID("modern_ite:reference_bat_target")):null;
         if(!validWitchTarget(witch,target))return;
-        int room=8-SpawnPopulation.supportCount(witch);
-        for(int i=0;i<room;i++)summonReferenceBat(witch,target,witch.getRandom().nextInt(10)>8?"mite:nightwing":"mite:giant_vampire_bat");
+        var caster=(ExtremeMob)witch;
+        int batch=batSpiderBatch(caster);
+        if(batch<=0)return;
+        int room=Math.min(batch,8-SpawnPopulation.supportCount(witch));
+        int added=0;
+        for(int i=0;i<room;i++){
+            String id=witch.getRandom().nextInt(10)>8?"mite:nightwing":"mite:giant_vampire_bat";
+            if(summonReferenceBat(witch,target,id))added++;
+        }
+        recordBatSpiderSummon(caster,added);
     }
-    private static void summonReferenceBat(Mob witch,Player target,String id){
+    private static boolean summonReferenceBat(Mob witch,Player target,String id){
         ServerLevel level=(ServerLevel)witch.level();Entity entity=BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).create(level);
-        if(!(entity instanceof Mob bat))return;
+        if(!(entity instanceof Mob bat))return false;
         bat.moveTo(Math.floor((target.getX()+witch.getX())/2)+.5,Math.floor((target.getY()+witch.getY())/2),Math.floor((target.getZ()+witch.getZ())/2)+.5,witch.getYRot(),0);
-        if(!level.noCollision(bat)||!SpawnPopulation.reserveSupport(bat,witch,false)){bat.discard();return;}
+        if(!level.noCollision(bat)||!SpawnPopulation.reserveSupport(bat,witch,false)){bat.discard();return false;}
         try{
             net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(bat,level,level.getCurrentDifficultyAt(bat.blockPosition()),MobSpawnType.MOB_SUMMONED,null);
-            if(bat.isRemoved()||bat.isSpawnCancelled())return;
+            if(bat.isRemoved()||bat.isSpawnCancelled())return false;
             bat.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST,Integer.MAX_VALUE,1));bat.setTarget(target);
-            if(level.addFreshEntity(bat))bat.spawnAnim();
+            if(!level.addFreshEntity(bat))return false;
+            bat.spawnAnim();return true;
         }finally{if(!bat.isAddedToLevel()){bat.discard();SpawnPopulation.release(bat);}}
     }
     private static void witchTick(Mob mob,LivingEntity target,MobMemory s){
