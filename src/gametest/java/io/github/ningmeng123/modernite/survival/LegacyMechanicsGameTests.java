@@ -3,6 +3,7 @@ package io.github.ningmeng123.modernite.survival;
 import com.mojang.authlib.GameProfile;
 import io.github.ningmeng123.mite.enchantment.R196Enchantments;
 import io.github.ningmeng123.mite.enchantment.SourceEnchantmentCombat;
+import io.github.ningmeng123.mite.registry.MiteTools;
 import io.github.ningmeng123.mite.worldgen.MiteWorldDimensions;
 import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeLifeEvents;
@@ -34,15 +35,20 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
@@ -73,7 +79,7 @@ public final class LegacyMechanicsGameTests {
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
-    public static void repeatedDragonBreathUsesFixedInstantHarmAndDoesNotBuildCombos(GameTestHelper h) {
+    public static void dragonBreathSharesTheOwnersHistoryButHasNoCalendarMultiplier(GameTestHelper h) {
         var level = h.getLevel();
         long time = level.getDayTime();
         var zombie = ExtremeMobs.type(ExtremeKind.DRAGON_ZOMBIE).create(level);
@@ -82,17 +88,18 @@ public final class LegacyMechanicsGameTests {
             MobAbilities.dragonBreath(zombie, target.player);
             var cloud = clouds.live().getFirst();
             h.assertTrue(cloud.getOwner() == zombie, "The breath has a monster owner");
+            int hits = 0;
             for (long day : new long[]{1, 65, 161}) {
                 level.setDayTime((day - 1) * 24000L + 6000L);
                 for (int pulse = 0; pulse < 2; pulse++) {
                     target.player.setHealth(1000);
                     target.player.invulnerableTime = 0;
                     MobEffects.HARM.value().applyInstantenousEffect(cloud, zombie, target.player, 1, .5D);
-                    h.assertValueEqual(1000F - target.player.getHealth(), 6F, "Fixed breath pulse on day " + day);
+                    h.assertValueEqual(1000F - target.player.getHealth(), Math.min(6F + hits++, 9F),
+                            "Breath damage stops at nine points regardless of the day " + day);
                 }
             }
-            h.assertFalse(target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1")
-                    .contains(zombie.getUUID().toString()), "Cloud damage cannot prime the next melee hit");
+            h.assertValueEqual(count(target.player, zombie), hits, "A cloud uses its mob owner as the responsible entity");
         } finally {
             level.setDayTime(time);
             zombie.discard();
@@ -142,38 +149,195 @@ public final class LegacyMechanicsGameTests {
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
-    public static void monsterStepsUseFixedFactorAndOnlyCountSuccessfulHits(GameTestHelper h) {
-        var level=h.getLevel();long previousDay=level.getDayTime();
-        var first=h.spawn(EntityType.ZOMBIE,new BlockPos(1,2,1));var other=h.spawn(EntityType.ZOMBIE,new BlockPos(3,2,1));
-        first.setNoAi(true);other.setNoAi(true);first.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);other.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
-        try(ConfigRestore config=new ConfigRestore();Session target=new Session(h);Session untouched=new Session(h)) {
-            level.setDayTime(99L*24000L);config.set("stepped_mob_damage_factor",.25D);
-            config.set("stepped_mob_damage_progress_max",10D);config.set("stepped_mob_damage_progress_increase_day",100);
-            DamageSource source=first.damageSources().mobAttack(first);
-            float baseline=hit(target.player,source,5);float second=hit(target.player,source,5);
-            h.assertTrue(Math.abs(second-baseline-.25F)<.001F,"The second successful hit uses the fixed0.25factor without a date bonus");
-            config.set("stepped_mob_damage_factor",1D);config.set("stepped_mob_damage_progress_max",.5D);
-            h.assertTrue(Math.abs(hit(target.player,source,5)-baseline-1F)<.001F,"The configured coefficient cap limits the third hit to two times0.5");
-            config.set("stepped_mob_damage_factor",.25D);config.set("stepped_mob_damage_progress_max",10D);config.set("stepped_mob_damage_progress_increase_day",1);
-            // The base melee hit grows with the calendar. Compare the combo against a same-day first hit.
-            level.setDayTime(160L*24000L);
-            float laterBaseline = hit(untouched.player,source,5);
-            h.assertTrue(laterBaseline > baseline, "Later calendar growth still applies to physical damage");
-            h.assertTrue(Math.abs(hit(target.player,source,5)-laterBaseline-.75F)<.001F,"The three-hit fixed bonus is independent of date and the compatibility divisor");
-            h.assertTrue(Math.abs(hit(target.player,other.damageSources().mobAttack(other),5)-laterBaseline)<.001F,"A different attacking mob has an independent counter");
-            int before=target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(first.getUUID().toString());
-            java.util.function.Consumer<LivingIncomingDamageEvent> cancel=event->{if(event.getEntity()==target.player)event.setCanceled(true);};
-            NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class,cancel);
-            try{target.player.invulnerableTime=0;target.player.hurt(source,5);}finally{NeoForge.EVENT_BUS.unregister(cancel);}
-            h.assertTrue(target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(first.getUUID().toString())==before,"A canceled damage transaction does not advance the counter");
-            var slime=EntityType.SLIME.create(level);var dragon=EntityType.ENDER_DRAGON.create(level);
-            try {
-                for(var exempt:java.util.List.of(slime,dragon)) {
-                    float one=hit(target.player,exempt.damageSources().mobAttack(exempt),2),two=hit(target.player,exempt.damageSources().mobAttack(exempt),2);
-                    h.assertTrue(Math.abs(one-two)<.001F&&!target.player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").contains(exempt.getUUID().toString()),"Slime and dragon attackers receive no stepped bonus or counter");
-                }
-            }finally{slime.discard();dragon.discard();}
-        }finally{level.setDayTime(previousDay);first.discard();other.discard();}h.succeed();
+    public static void monsterStepsCountOnePerAttackBeforeDefense(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var first = EntityType.ZOMBIE.create(level);
+        var other = EntityType.ZOMBIE.create(level);
+        try (var config = new ConfigRestore(); var target = new Session(h); var untouched = new Session(h)) {
+            level.setDayTime(6000L);
+            config.set("stepped_mob_damage_factor", .5D);
+            config.set("stepped_mob_damage_progress_max", 2D);
+            var player = target.player;
+            first.setTarget(player);
+            first.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(5D);
+            float baseline = meleeHit(first, player);
+            h.assertValueEqual(baseline, 5F, "The first swing has no bonus");
+            h.assertValueEqual(meleeHit(first, player), 6F, "A saved 0.5 coefficient still gives a whole point");
+            config.set("stepped_mob_damage_progress_max", .25D);
+            h.assertValueEqual(meleeHit(first, player), 7F, "The progress cap does not cap the hit count");
+            h.assertValueEqual(first.getAttributeValue(Attributes.ATTACK_DAMAGE), 5D, "The mob attribute stays unchanged");
+            config.set("stepped_mob_damage_factor", 0D);
+            config.set("stepped_mob_damage_progress_increase_day", 1);
+            level.setDayTime(160L * 24000L);
+            float later = meleeHit(first, untouched.player);
+            h.assertTrue(later > baseline, "The base hit can still grow with the calendar");
+            h.assertValueEqual(meleeHit(first, player), later + 3F, "Progress only gates the integer count");
+            other.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(5D);
+            h.assertValueEqual(meleeHit(other, player), later, "A different attacker starts fresh");
+
+            java.util.function.Consumer<LivingIncomingDamageEvent> cancel = event -> {
+                if (event.getEntity() == player) event.setCanceled(true);
+            };
+            NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, cancel);
+            try { h.assertValueEqual(meleeHit(first, player), 0F, "The hit is canceled"); }
+            finally { NeoForge.EVENT_BUS.unregister(cancel); }
+            h.assertValueEqual(count(player, first), 4, "Rejected hits never enter defense");
+            config.set("stepped_mob_damage_progress_max", 0D);
+            h.assertValueEqual(meleeHit(first, player), later, "Zero maximum disables stepping");
+            h.assertValueEqual(count(player, first), 4, "Disabling pauses the saved counter");
+        } finally { level.setDayTime(previousDay); first.discard(); other.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void mobStepsCapTotalDamageAtOneAndAHalfTimesEachBaseHit(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var zombie = EntityType.ZOMBIE.create(level);
+        try (var session = new Session(h)) {
+            level.setDayTime(6000L);
+            var player = session.player;
+            var attack = zombie.getAttribute(Attributes.ATTACK_DAMAGE);
+            attack.setBaseValue(5D);
+            for (float expected : new float[]{5F, 6F, 7F, 7.5F, 7.5F})
+                h.assertValueEqual(meleeHit(zombie, player), expected, "An odd base preserves the fractional cap");
+            h.assertValueEqual(attack.getValue(), 5D, "The cap does not compound into the attack attribute");
+            attack.setBaseValue(2D);
+            h.assertValueEqual(meleeHit(zombie, player), 3F, "A weaker attack immediately gets its own lower cap");
+            attack.setBaseValue(20D);
+            h.assertValueEqual(meleeHit(zombie, player), 26F, "Hits at the old cap still count toward a stronger attack");
+            player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").putInt(zombie.getStringUUID(), 1_000_000);
+            equipIron(player);
+            h.assertValueEqual(meleeHit(zombie, player), 22F, "Even a maxed save caps at 30 before eight iron protection");
+        } finally { level.setDayTime(previousDay); zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void mobStepsShareOwnedDamageAndExcludeDragonsAndCubes(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var shooter = EntityType.SKELETON.create(level);
+        var arrow = EntityType.ARROW.create(level);
+        var slime = EntityType.SLIME.create(level);
+        var dragon = EntityType.ENDER_DRAGON.create(level);
+        try (var session = new Session(h)) {
+            level.setDayTime(6000L);
+            var player = session.player;
+            shooter.moveTo(player.position().add(1, 0, 0));
+            arrow.setOwner(shooter);
+            var sources = level.damageSources();
+            h.assertValueEqual(hit(player, sources.arrow(arrow, shooter), 5F), 5F, "The arrow starts the counter");
+            h.assertValueEqual(hit(player, sources.mobAttack(shooter), 5F), 6F, "Melee shares the shooter's counter");
+            h.assertValueEqual(hit(player, sources.explosion(shooter, shooter), 5F), 9.5F, "Explosion starts at 7.5 before two steps");
+            h.assertValueEqual(hit(player, sources.indirectMagic(arrow, shooter), 5F), 7.5F, "The next hit caps against its own base of five");
+            h.assertValueEqual(count(player, shooter), 4, "Only one entry per accepted hit");
+            h.assertValueEqual(hit(player, sources.magic(), 5F), 5F, "Ownerless damage stays independent");
+            for (var exempt : List.of(slime, dragon)) {
+                exempt.moveTo(player.position().add(1, 0, 0));
+                float one = hit(player, sources.mobAttack(exempt), 2F);
+                float two = hit(player, sources.mobAttack(exempt), 2F);
+                h.assertTrue(one > 0 && one == two && count(player, exempt) == 0, "Dragons and slimes never build a combo");
+            }
+        } finally { level.setDayTime(previousDay); shooter.discard(); arrow.discard(); slime.discard(); dragon.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void mobStepsUseFlatProtectionAndCanFullyBlock(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var zombie = EntityType.ZOMBIE.create(level);
+        try (var session = new Session(h)) {
+            level.setDayTime(6000L);
+            var player = session.player;
+            zombie.moveTo(player.position().add(1, 0, 0));
+            var source = zombie.damageSources().mobAttack(zombie);
+            equipIron(player);
+            h.assertValueEqual(hit(player, source, 12F), 4F, "Full iron provides eight flat protection points");
+            h.assertValueEqual(hit(player, source, 12F), 5F, "The entire second hit goes through protection once");
+            var armor = player.getAttribute(Attributes.ARMOR);
+            var extra = new AttributeModifier(ExtremeEnchantments.key("test_extra_armor"), 15D, AttributeModifier.Operation.ADD_VALUE);
+            armor.addTransientModifier(extra);
+            h.assertValueEqual(hit(player, source, 28F), 7F, "All fifteen bonus points survive the material conversion");
+            h.assertTrue(armor.removeModifier(extra.id()), "The actual armor modifiers remain intact");
+            boolean blocked = false, chipped = false;
+            for (int i = 0; i < 64 && !(blocked && chipped); i++) {
+                var attacker = EntityType.ZOMBIE.create(level);
+                attacker.moveTo(zombie.position());
+                player.getRandom().setSeed(12345L + i);
+                float loss = hit(player, attacker.damageSources().mobAttack(attacker), 8F);
+                h.assertTrue(loss == 0F || loss == 1F, "Equal protection either blocks fully or costs one point");
+                h.assertValueEqual(count(player, attacker), 1, "Protection cannot prevent advancing the count");
+                if (loss == 0F) {
+                    blocked = true;
+                    float health = player.getHealth();
+                    player.hurt(attacker.damageSources().mobAttack(attacker), 12F);
+                    h.assertValueEqual(health - player.getHealth(), 5F, "A full block clears lastHurt but keeps the step");
+                } else chipped = true;
+                attacker.discard();
+            }
+            h.assertTrue(blocked && chipped, "Both legacy armor outcomes occurred");
+        } finally { level.setDayTime(previousDay); zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void mobStepsApplyGuardProtectionResistanceAndPiercingOnce(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var zombie = EntityType.ZOMBIE.create(level);
+        try (var config = new ConfigRestore(); var session = new Session(h)) {
+            level.setDayTime(6000L);
+            config.set("player_enchant_defense", false);
+            config.set("all_protection_v_defence_fraction", .1D);
+            var player = session.player;
+            player.setYRot(90F);
+            player.setXRot(0F);
+            zombie.moveTo(player.position().add(-1, 0, 0));
+            var source = zombie.damageSources().mobAttack(zombie);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(MiteTools.get("vibranium_sword")));
+            h.assertTrue(ExtremeEnchantments.beginGuard(player, InteractionHand.MAIN_HAND), "Weapon guard starts");
+            h.assertValueEqual(hit(player, source, 10F), 5F, "Guard halves the hit once");
+            h.assertValueEqual(hit(player, source, 10F), 5.5F, "Guard also covers the bonus");
+            player.stopUsingItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            equipIron(player);
+            var enchants = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+            for (var piece : player.getArmorSlots()) piece.enchant(enchants.getHolderOrThrow(Enchantments.PROTECTION), 5);
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 0));
+            // 28 + 2 prior attacks, then 10% full-set reduction, 13 iron Protection V and 5 Resistance.
+            h.assertValueEqual(hit(player, source, 28F), 9F, "No second percentage-based mitigation");
+            var weapon = new ItemStack(Items.IRON_SWORD);
+            weapon.enchant(enchants.getHolderOrThrow(R196Enchantments.key("piercing")), 2);
+            zombie.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+            h.assertValueEqual(hit(player, source, 27F), 11F, "Piercing removes two protection points exactly once");
+        } finally { level.setDayTime(previousDay); zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void fractionalCooldownDifferencesAdvanceTheCountWithoutHurting(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var zombie = EntityType.ZOMBIE.create(level);
+        try (var session = new Session(h)) {
+            level.setDayTime(6000L);
+            var player = session.player;
+            zombie.moveTo(player.position().add(1, 0, 0));
+            var source = zombie.damageSources().mobAttack(zombie);
+            h.assertValueEqual(hit(player, source, 12F), 12F, "Baseline attack");
+            float health = player.getHealth();
+            player.hurt(source, 11.5F); // 12.5 - 12
+            player.hurt(source, 11F);   // 13 - 12.5
+            player.hurt(source, 9F);    // 12 <= 13
+            h.assertValueEqual(player.getHealth(), health, "Neither sub-point differences nor weaker attacks deal damage");
+            h.assertValueEqual(count(player, zombie), 4, "All three hits counted before the cooldown check");
+            player.hurt(source, 10F);   // 14 - 13
+            h.assertValueEqual(health - player.getHealth(), 1F, "Exactly one point passes the threshold");
+        } finally { level.setDayTime(previousDay); zombie.discard(); }
+        h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
@@ -369,6 +533,28 @@ public final class LegacyMechanicsGameTests {
             }
         }
         h.succeed();
+    }
+
+    private static int count(ServerPlayer player, Mob mob) {
+        return player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(mob.getStringUUID());
+    }
+
+    private static void equipIron(ServerPlayer player) {
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        player.doTick();
+        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+    }
+
+    private static float meleeHit(Mob attacker, ServerPlayer player) {
+        attacker.moveTo(player.position().add(1, 0, 0));
+        player.setHealth(player.getMaxHealth());
+        player.invulnerableTime = 0;
+        float before = player.getHealth();
+        attacker.doHurtTarget(player);
+        return before - player.getHealth();
     }
 
     private static float hit(LivingEntity target,DamageSource source,float amount) {

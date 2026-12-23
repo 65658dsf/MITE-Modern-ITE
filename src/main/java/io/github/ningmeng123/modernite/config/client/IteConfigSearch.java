@@ -44,7 +44,6 @@ final class IteConfigSearch {
         for (var entry : definitions) {
             String id = entry.id();
             String key = id.substring(Math.max(id.lastIndexOf('.'), id.lastIndexOf(':')) + 1);
-            if (key.equals("stepped_mob_damage_progress_increase_day")) continue;
             var option = options.get(key);
             Component category = entry.category();
             if (spawnList(key)) {

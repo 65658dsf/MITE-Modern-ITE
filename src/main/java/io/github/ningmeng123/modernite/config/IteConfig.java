@@ -110,9 +110,9 @@ public final class IteConfig {
         add(builder, "WorldGen.Nether", "nether_adamantium_max_count_per_vein", 3, 1D, 64D, "下界艾德曼矿脉尺寸。只影响新生成区块；受地形、替换目标与原生矿脉算法影响。");
         add(builder, "Entities", "zombie_pigman_attack_animails", false, 0D, 1D, "僵尸猪人攻击动物。关闭保持当前默认目标选择；开启后允许猪人选择动物为攻击目标。");
         add(builder, "GameMechanics", "in_wall_damage_for_player", 1D, 0D, 1000000D, "玩家墙内窒息伤害。每次墙内窒息结算的基础伤害；0禁用，默认保留当前1点。");
-        add(builder, "GameMechanics", "stepped_mob_damage_factor", 0.5D, 0D, 10000D, "怪物连击伤害固定系数。同一怪物此前成功伤害此玩家次数×min(系数上限,固定系数)，不随世界日期增加。");
-        add(builder, "GameMechanics", "stepped_mob_damage_progress_max", 2D, 0D, 10000D, "怪物连击伤害系数上限。0禁用怪物连击加伤；末影龙和史莱姆族保持旧规则豁免。");
-        add(builder, "GameMechanics", "stepped_mob_damage_progress_increase_day", 50, 1D, 1000000D, "旧版怪物连击日期增长参数，仅为兼容配置保留，不再影响伤害。");
+        add(builder, "GameMechanics", "stepped_mob_damage_factor", 1D, 0D, 10000D, "怪物渐进基础进度。进度非零时，同一怪物对同一玩家每次多造成 1 点伤害，防御前总伤害最多为本次原伤害的 1.5 倍。");
+        add(builder, "GameMechanics", "stepped_mob_damage_progress_max", 4D, 0D, 10000D, "怪物渐进进度上限。设为 0 关闭怪物渐进并暂停计数。正值只限制进度，伤害上限固定为原伤害的 1.5 倍。末影龙和史莱姆族豁免。");
+        add(builder, "GameMechanics", "stepped_mob_damage_progress_increase_day", 24, 1D, 1000000D, "怪物渐进增长天数。主世界天数除以此值后加到基础进度。日期不改变每次的渐进增量或伤害上限倍率。");
         add(builder, "GameMechanics", "stepped_player_damage_progress", 2D, 0D, 10000D, "玩家无附魔连击伤害上限。持工具近战同一怪物，额外min(上限,此前成功命中次数×玩家等级×每级加成)，与征服者加伤相加。");
         add(builder, "GameMechanics", "stepped_player_damage_increase_per_lvl", 0.1D, 0D, 10000D, "玩家连击每等级伤害系数。0禁用无附魔连击部分；不禁用征服者附魔本身。");
         add(builder, "GameMechanics", "fishing_xp", 30, 0D, 1000000D, "每次钓获经验。替换每个实际钓获物结算的原生随机经验，0不产生钓获经验。");
@@ -156,7 +156,7 @@ public final class IteConfig {
         add(builder, "Item.Recipes", "iron_block_count_to_mithril", 2, 1D, 4D, "金属升级铁块消耗数量。输入铁块，产出1秘银锭；数量不超过本体铁块原生堆叠上限4。");
         add(builder, "Item.Recipes", "mithril_to_adamantium_cook_time", 9000, 1D, 100000000D, "金属升级炉秘银转艾德曼耗时（tick）。独立升级配方，要求相应热级燃料。");
         add(builder, "Item.Recipes", "mithril_block_count_to_adamantium", 1, 1D, 4D, "金属升级秘银块消耗数量。输入秘银块，产出1艾德曼锭；数量不超过本体原生堆叠上限4。");
-        add(builder, "Item.Enchantment", "all_protection_v_defence_fraction", 0.1D, 0D, 1D, "全套保护V额外减伤比例。四个正确护甲槽每件普通或成长保护至少V；在原生护甲与附魔结算后额外减伤，0.1为10%。");
+        add(builder, "Item.Enchantment", "all_protection_v_defence_fraction", 0.1D, 0D, 1D, "全套保护V额外减伤比例。四件护甲的普通或成长保护均达到 V 时，怪物渐进伤害在固定防护前减免，其他伤害在原生防御后减免。0.1 为 10%。");
         add(builder, "Entities", "bone_lord_tweak", true, 0D, 1D, "骷髅领主增强。控制本拓展为本体骷髅领主添加的增强；不关闭本体通用日期成长。");
         add(builder, "Entities", "infernal_creeper_boost", true, 0D, 1D, "地狱爬行者增强。控制本拓展添加的地狱爬行者增强，不改变独立黑色地狱爬行者身份。");
         add(builder, "Entities", "villager_wool_to_emerald_shard_count", 4, 1D, 64D, "羊毛换碎片所需羊毛数量。牧羊人羊毛收购改为绿宝石碎片，实际报价使用此数量。");

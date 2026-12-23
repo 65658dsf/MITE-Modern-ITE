@@ -136,7 +136,7 @@ public final class LegacyGearGameTests {
     }
 
     @GameTest(template = "gear_empty")
-    public static void nativeMeleeDoesNotReflectBackAndForthOrGrantComboHits(GameTestHelper h) {
+    public static void nativeMeleeReflectsOnceAndCountsTheResponsibleMobOnce(GameTestHelper h) {
         var attacker = h.makeMockPlayer(GameType.SURVIVAL);
         var defender = EntityType.COW.create(h.getLevel());
         attacker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
@@ -152,8 +152,8 @@ public final class LegacyGearGameTests {
         h.assertTrue(defender.getItemBySlot(EquipmentSlot.FEET).getDamageValue() >= 3
                 && attacker.getItemBySlot(EquipmentSlot.HEAD).getDamageValue() < 3,
                 "Reflected damage does not activate a second reflection");
-        h.assertFalse(attacker.getPersistentData().getCompound("modern_ite:stepped_mobs_v1")
-                .contains(defender.getUUID().toString()), "Reflection does not advance a mob's hit history");
+        h.assertValueEqual(attacker.getPersistentData().getCompound("modern_ite:stepped_mobs_v1")
+                .getInt(defender.getStringUUID()), 1, "One reflection counts once for the mob that owns it");
         h.succeed();
     }
 

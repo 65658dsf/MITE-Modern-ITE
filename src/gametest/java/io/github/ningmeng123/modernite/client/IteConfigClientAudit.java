@@ -360,16 +360,12 @@ public final class IteConfigClientAudit {
 
     private static void auditCombatSettings(Minecraft mc, Screen main, int width, int height) throws Exception {
         EditBox globalSearch = findEdit(main, "mite.config.search_all");
-        globalSearch.setValue("stepped_mob_damage_progress_increase_day");
-        var matches = MiteSettingsScreen.class.getDeclaredField("matches");
-        matches.setAccessible(true);
-        check(((List<?>) matches.get(main)).isEmpty(),
-                "The retired date-damage field is absent from search while retaining its TOML compatibility value");
-        for (String key : List.of("stepped_mob_damage_factor", "stepped_mob_damage_progress_max")) {
+        for (String key : List.of("stepped_mob_damage_factor", "stepped_mob_damage_progress_max",
+                "stepped_mob_damage_progress_increase_day")) {
             globalSearch.setValue(key);
             press(main, "modern_ite.config." + key);
             check(mc.screen instanceof IteConfigOptionScreen && findEdit(mc.screen, "modern_ite.config." + key).active,
-                    "The static mob combo factor remains editable: " + key);
+                    "The legacy mob progress setting is editable: " + key);
             mc.screen.onClose();
             check(mc.screen == main, "Closing the native editor returns to the global search");
             globalSearch = findEdit(main, "mite.config.search_all");
@@ -431,7 +427,6 @@ public final class IteConfigClientAudit {
         Screen home = configHome(mc);
         int checked = 0, checkedShared = 0;
         for (var option : IteConfig.options()) {
-            if (option.key().equals("stepped_mob_damage_progress_increase_day")) continue;
             boolean shared = sharedSpawning.contains(option.key());
             Screen editor = openGlobalOption(mc, home, option, shared);
             draftOption(editor, option);

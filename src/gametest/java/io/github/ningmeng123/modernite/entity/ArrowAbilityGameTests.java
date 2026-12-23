@@ -22,7 +22,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ArrowAbilityGameTests {
     @GameTest(template = "gear_empty")
-    public static void lightningArrowKeepsFixedDamageAcrossDaysThroughArmorAndResistance(GameTestHelper h) {
+    public static void lightningArrowUsesFixedBaseBeforeSteppingAcrossDaysThroughArmorAndResistance(GameTestHelper h) {
         var shooter = ExtremeMobs.type(ExtremeKind.SKELETON_LIGHTNING).create(h.getLevel());
         shooter.moveTo(h.absolutePos(new BlockPos(1, 2, 1)).getCenter());
         var player = h.makeMockPlayer(GameType.SURVIVAL);
@@ -35,7 +35,8 @@ public final class ArrowAbilityGameTests {
         var overworld = h.getLevel().getServer().overworld();
         long previousTime = overworld.getDayTime();
         try {
-            for (long day : new long[]{1L, 65L, 1L}) {
+            int previousHits = 0;
+            for (long day : new long[]{1L, 65L, 1L, 65L, 161L}) {
                 overworld.setDayTime((day - 1L) * 24_000L);
                 h.assertValueEqual(MonsterDayScaling.attackMultiplier(shooter), 1D,
                         "Lightning skeletons are exempt from calendar attack scaling");
@@ -47,8 +48,8 @@ public final class ArrowAbilityGameTests {
                 player.setHealth(player.getMaxHealth());
                 float before = player.getHealth();
                 player.hurt(h.getLevel().damageSources().arrow(arrow, shooter), 2);
-                h.assertTrue(Math.abs(before - player.getHealth() - 6F) < .001,
-                        "Lightning arrows keep their six-point armor-bypassing damage on day " + day);
+                h.assertValueEqual(before - player.getHealth(), Math.min(6F + previousHits++, 9F),
+                        "Lightning arrows use their six-point base and nine-point cap on day " + day);
                 arrow.discard();
             }
         } finally {

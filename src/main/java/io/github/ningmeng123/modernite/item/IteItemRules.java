@@ -4,6 +4,7 @@ import io.github.ningmeng123.mite.progression.GearProgression;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeContent;
+import io.github.ningmeng123.modernite.entity.SteppedMobDamage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -76,7 +77,7 @@ public final class IteItemRules {
     @SubscribeEvent
     public static void protectedSet(LivingDamageEvent.Pre event) {
         if(event.getEntity().level().isClientSide||event.getNewDamage()<=0||event.getSource().is(DamageTypeTags.BYPASSES_ENCHANTMENTS)
-                ||!fullProtectionFive(event.getEntity()))return;
+                ||SteppedMobDamage.applies(event.getEntity(),event.getSource())||!fullProtectionFive(event.getEntity()))return;
         event.setNewDamage((float)(event.getNewDamage()*(1D-IteConfig.number("all_protection_v_defence_fraction"))));
     }
 

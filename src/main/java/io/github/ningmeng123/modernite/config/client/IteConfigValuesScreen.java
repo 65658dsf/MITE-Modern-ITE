@@ -107,7 +107,6 @@ public final class IteConfigValuesScreen extends Screen {
         Set<String> sharedSpawning = group == Group.CREATURE_BEHAVIOR ? IteConfigClient.sharedSpawningKeys() : Set.of();
         matchCount = 0;
         for (var option : IteConfig.options()) {
-            if (option.key().equals("stepped_mob_damage_progress_increase_day")) continue;
             if (group != null && (Group.forOption(option) != group || sharedSpawning.contains(option.key()))) continue;
             String category = option.path().getFirst();
             if (group == Group.SURVIVAL && option.path().size() > 2 && category.equals("GameMechanics")) {

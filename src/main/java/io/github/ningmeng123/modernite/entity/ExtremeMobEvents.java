@@ -131,10 +131,17 @@ public final class ExtremeMobEvents {
         }
         if(k==ZOMBIE_CALLER&&damage.getEntity() instanceof Player)MobAbilities.startCaller(mob,s);
     }
+    static float lightningArrowDamage(DamageSource source) {
+        if (!(source.getDirectEntity() instanceof AbstractArrow)) return 0F;
+        var shooter = attacker(source);
+        return shooter instanceof ExtremeMob e && e.extremeKind() == SKELETON_LIGHTNING
+                ? 6F * MobSplitting.damageMultiplier(shooter) : 0F;
+    }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void fixedLightning(LivingDamageEvent.Pre event){
-        if(event.getEntity() instanceof Player&&attacker(event.getSource()) instanceof ExtremeMob e&&e.extremeKind()==SKELETON_LIGHTNING
-                &&event.getSource().getDirectEntity() instanceof AbstractArrow)event.setNewDamage(6F*MobSplitting.damageMultiplier(attacker(event.getSource())));
+        if (!(event.getEntity() instanceof Player)) return;
+        float lightning = lightningArrowDamage(event.getSource());
+        if (lightning > 0F && !SteppedMobDamage.applies(event.getEntity(), event.getSource())) event.setNewDamage(lightning);
     }
     @SubscribeEvent public static void damaged(LivingDamageEvent.Post event){
         Mob attacker=attacker(event.getSource());

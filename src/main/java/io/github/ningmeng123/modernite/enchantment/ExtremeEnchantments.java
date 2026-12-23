@@ -15,6 +15,7 @@ import io.github.ningmeng123.mite.rules.EquipmentDurabilityRules.ToolFamily;
 import io.github.ningmeng123.modernite.ModernIte;
 import io.github.ningmeng123.modernite.config.IteConfig;
 import io.github.ningmeng123.modernite.content.ExtremeContent;
+import io.github.ningmeng123.modernite.entity.SteppedMobDamage;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -30,6 +31,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -192,40 +194,15 @@ public final class ExtremeEnchantments {
         }
     }
     private static boolean immuneConqueror(Entity target) { return BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).equals(key("zombie_boss")); }
-    private static boolean steppedMob(Mob mob) {
-        return !(mob instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon)&&!(mob instanceof Slime)
-                &&!(mob instanceof io.github.ningmeng123.mite.entity.R196Cube);
-    }
     private static boolean steppedPlayer(Player player,LivingEntity target) {
         return target instanceof Mob&&!immuneConqueror(target)&&EquipmentDurability.toolProfile(player.getMainHandItem())!=null;
     }
-    private static int priorMobHits(Player target,Mob attacker) {
-        return target.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(attacker.getUUID().toString());
-    }
-    private static void recordMobHit(Player target,Mob attacker) {
-        var root=target.getPersistentData();var hits=root.getCompound("modern_ite:stepped_mobs_v1");String key=attacker.getUUID().toString();
-        if(!hits.contains(key)&&hits.getAllKeys().size()>=256)hits.remove(hits.getAllKeys().stream().sorted().findFirst().orElseThrow());
-        hits.putInt(key,Math.min(1000000,Math.max(0,hits.getInt(key))+1));root.put("modern_ite:stepped_mobs_v1",hits);
-    }
     @SubscribeEvent(priority=EventPriority.HIGH) public static void incoming(LivingIncomingDamageEvent event) {
         if(event.isCanceled()||event.getEntity().level().isClientSide||event.getSource().is(DamageTypes.THORNS)) return;
-        // Each pulse of a breath cloud has the same potency. Do not turn it into a melee combo.
-        boolean magic = event.getSource().is(Tags.DamageTypes.IS_MAGIC);
-        if(!magic && event.getEntity() instanceof Player defender&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
-            int hits=priorMobHits(defender,mob);
-            double step=Math.min(IteConfig.number("stepped_mob_damage_progress_max"),IteConfig.number("stepped_mob_damage_factor"));
-            if(hits>0&&step>0)event.setAmount(event.getAmount()+(float)(hits*step));
-        }
-        if(!magic && event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
+        if(!event.getSource().is(Tags.DamageTypes.IS_MAGIC) && event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
             rollCritical(event, attacker, attacker.getMainHandItem());
-        if(event.getEntity() instanceof Player defender && defender.isUsingItem() && guard(defender.getUseItem())
-                && !event.getSource().is(DamageTypeTags.BYPASSES_SHIELD) && event.getSource().getSourcePosition()!=null) {
-            Vec3 direction=event.getSource().getSourcePosition().subtract(defender.position()).multiply(1,0,1).normalize();
-            if(defender.getViewVector(1).multiply(1,0,1).dot(direction)>0) {
-                event.setAmount(event.getAmount()*.5F);defender.playSound(SoundEvents.SHIELD_BLOCK,.7F,1.2F);
-                EquipmentDurability.hurt(defender.getUseItem(),1,defender,defender.getUsedItemHand()==net.minecraft.world.InteractionHand.MAIN_HAND?EquipmentSlot.MAINHAND:EquipmentSlot.OFFHAND);
-            }
-        }
+        if(event.getEntity() instanceof Player defender && defender.isUsingItem() && !SteppedMobDamage.applies(defender,event.getSource()))
+            event.setAmount(guardDamage(defender,event.getSource(),event.getAmount()));
         var direct = event.getSource().getDirectEntity();
         if(event.getSource().getEntity() instanceof Player attacker && !immuneConqueror(event.getEntity())
                 && (direct == attacker || direct instanceof PhantomBladeProjectile)) {
@@ -244,6 +221,16 @@ public final class ExtremeEnchantments {
             }
         }
     }
+    public static float guardDamage(Player defender, DamageSource source, float amount) {
+        if (!defender.isUsingItem() || !guard(defender.getUseItem()) || source.is(DamageTypeTags.BYPASSES_SHIELD)
+                || source.getSourcePosition() == null) return amount;
+        Vec3 direction = source.getSourcePosition().subtract(defender.position()).multiply(1, 0, 1).normalize();
+        if (defender.getViewVector(1).multiply(1, 0, 1).dot(direction) <= 0) return amount;
+        defender.playSound(SoundEvents.SHIELD_BLOCK, .7F, 1.2F);
+        EquipmentDurability.hurt(defender.getUseItem(), 1, defender, defender.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        return amount * .5F;
+    }
     private static void rollCritical(LivingIncomingDamageEvent event, LivingEntity attacker, ItemStack weapon) {
         int rank = level(weapon, "crit");
         if (rank > 0 && attacker.getRandom().nextFloat() < Math.min(1D, rank * IteConfig.number("crit_enchantment_chance_boost_per_lvl") / 100D))
@@ -260,10 +247,6 @@ public final class ExtremeEnchantments {
                     || level(SourceVanillaMobLoot.lootWeapon(player, event.getSource()), "conqueror") > 0)) {
             var data=event.getEntity().getPersistentData();String key="modern_ite:conqueror_"+player.getUUID();
             data.putInt(key,Math.min(1000000,data.getInt(key)+1));
-        }
-        if(!event.getSource().is(Tags.DamageTypes.IS_MAGIC)
-                && event.getEntity() instanceof Player player&&event.getSource().getEntity() instanceof Mob mob&&steppedMob(mob)) {
-            recordMobHit(player,mob);
         }
         if(event.getSource().getDirectEntity() instanceof AbstractArrow arrow) {
             ItemStack weapon=arrow.getWeaponItem();var ranks=levels(weapon,"slowdown");
