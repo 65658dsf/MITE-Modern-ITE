@@ -1,7 +1,6 @@
 package io.github.ningmeng123.modernite.entity;
 
 import com.mojang.authlib.GameProfile;
-import io.github.ningmeng123.modernite.config.IteConfig;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,22 +58,17 @@ public final class ReliableLaunchGameTests {
         h.succeed();
     }
 
-    @GameTest(template="gear_empty",batch="ite_config")
+    @GameTest(template="gear_empty")
     public static void fullyAbsorbedHitsStillLaunchThePlayer(GameTestHelper h){
-        var maximum=IteConfig.setting("stepped_mob_damage_progress_max");
-        var previous=maximum.get();
-        try {
-            maximum.set(0D);IteConfig.refresh();
-            for(var kind:KINDS)for(boolean grounded:new boolean[]{true,false}){
-                Player target=target(h);target.setOnGround(grounded);target.setDeltaMovement(0,-4,0);
-                target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);target.setAbsorptionAmount(100);
-                Mob attacker=attacker(h,kind,target);float health=target.getHealth();
-                h.assertTrue(attacker.doHurtTarget(target),"A hit spent on absorption is an accepted melee hit");
-                h.assertTrue(target.getHealth()==health&&target.getAbsorptionAmount()<100,"With stepping disabled, absorption covers the full hit");
-                assertLaunch(h,target,"Fully absorbed hit: "+kind);
-                assertFifteenBlockAscent(h,target,"Fully absorbed hit: "+kind);
-            }
-        } finally {maximum.set(previous);IteConfig.refresh();}
+        for(var kind:KINDS)for(boolean grounded:new boolean[]{true,false}){
+            Player target=target(h);target.setOnGround(grounded);target.setDeltaMovement(0,-4,0);
+            target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);target.setAbsorptionAmount(100);
+            Mob attacker=attacker(h,kind,target);float health=target.getHealth();
+            h.assertTrue(attacker.doHurtTarget(target),"A hit spent on absorption is an accepted melee hit");
+            h.assertTrue(target.getHealth()==health&&target.getAbsorptionAmount()<100,"The attack spends absorption without reducing health");
+            assertLaunch(h,target,"Fully absorbed hit: "+kind);
+            assertFifteenBlockAscent(h,target,"Fully absorbed hit: "+kind);
+        }
         h.succeed();
     }
 

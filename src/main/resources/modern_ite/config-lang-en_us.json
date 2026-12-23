@@ -191,7 +191,7 @@
   "modern_ite.config.mithril_block_count_to_adamantium": "Mithril blocks per adamantium upgrade",
   "modern_ite.config.mithril_block_count_to_adamantium.tooltip": "Mithril blocks per adamantium upgrade. Default: 1.",
   "modern_ite.config.all_protection_v_defence_fraction": "Full Protection V extra damage reduction",
-  "modern_ite.config.all_protection_v_defence_fraction.tooltip": "Four pieces with Protection V grant this reduction before flat defense for mob combos and after normal defense for other hits. 0.1 means 10%.",
+  "modern_ite.config.all_protection_v_defence_fraction.tooltip": "Full Protection V extra damage reduction. Default: 0.1.",
   "modern_ite.config.bone_lord_tweak": "Bone lord enhancements",
   "modern_ite.config.bone_lord_tweak.tooltip": "Bone lord enhancements. Default: true.",
   "modern_ite.config.infernal_creeper_boost": "Infernal creeper enhancements",

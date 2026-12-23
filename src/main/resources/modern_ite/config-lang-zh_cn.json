@@ -191,7 +191,7 @@
   "modern_ite.config.mithril_block_count_to_adamantium": "金属升级秘银块消耗数量",
   "modern_ite.config.mithril_block_count_to_adamantium.tooltip": "输入秘银块，产出1艾德曼锭；数量不超过本体原生堆叠上限4。",
   "modern_ite.config.all_protection_v_defence_fraction": "全套保护V额外减伤比例",
-  "modern_ite.config.all_protection_v_defence_fraction.tooltip": "四件护甲的普通或成长保护均达到 V 时，怪物渐进伤害在固定防护前减免，其他伤害在原生防御后减免。0.1 为 10%。",
+  "modern_ite.config.all_protection_v_defence_fraction.tooltip": "四个正确护甲槽每件普通或成长保护至少V；在原生护甲与附魔结算后额外减伤，0.1为10%。",
   "modern_ite.config.bone_lord_tweak": "骷髅领主增强",
   "modern_ite.config.bone_lord_tweak.tooltip": "控制本拓展为本体骷髅领主添加的增强；不关闭本体通用日期成长。",
   "modern_ite.config.infernal_creeper_boost": "地狱爬行者增强",

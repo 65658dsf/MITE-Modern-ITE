@@ -201,7 +201,7 @@ public final class ExtremeEnchantments {
         if(event.isCanceled()||event.getEntity().level().isClientSide||event.getSource().is(DamageTypes.THORNS)) return;
         if(!event.getSource().is(Tags.DamageTypes.IS_MAGIC) && event.getSource().getDirectEntity() instanceof Mob attacker&&event.getSource().getEntity()==attacker)
             rollCritical(event, attacker, attacker.getMainHandItem());
-        if(event.getEntity() instanceof Player defender && defender.isUsingItem() && !SteppedMobDamage.applies(defender,event.getSource()))
+        if(event.getEntity() instanceof Player defender && defender.isUsingItem() && !(event.getSource().getEntity() instanceof Mob))
             event.setAmount(guardDamage(defender,event.getSource(),event.getAmount()));
         var direct = event.getSource().getDirectEntity();
         if(event.getSource().getEntity() instanceof Player attacker && !immuneConqueror(event.getEntity())
@@ -221,7 +221,17 @@ public final class ExtremeEnchantments {
             }
         }
     }
-    public static float guardDamage(Player defender, DamageSource source, float amount) {
+    // Fixed mob attack values and critical hits are resolved at HIGH. Apply the bonus before any guard or armor.
+    @SubscribeEvent
+    public static void incomingMobHit(LivingIncomingDamageEvent event) {
+        if (event.isCanceled() || event.getEntity().level().isClientSide || !(event.getEntity() instanceof Player player)
+                || !(event.getSource().getEntity() instanceof Mob mob)) return;
+        float damage = SteppedMobDamage.damage(player, mob, event.getAmount());
+        if (!event.getSource().is(DamageTypes.THORNS)) damage = guardDamage(player, event.getSource(), damage);
+        event.setAmount(damage);
+    }
+
+    private static float guardDamage(Player defender, DamageSource source, float amount) {
         if (!defender.isUsingItem() || !guard(defender.getUseItem()) || source.is(DamageTypeTags.BYPASSES_SHIELD)
                 || source.getSourcePosition() == null) return amount;
         Vec3 direction = source.getSourcePosition().subtract(defender.position()).multiply(1, 0, 1).normalize();

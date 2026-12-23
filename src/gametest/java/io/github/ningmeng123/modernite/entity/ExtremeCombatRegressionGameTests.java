@@ -140,8 +140,7 @@ public final class ExtremeCombatRegressionGameTests {
             target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);target.setAbsorptionAmount(100);
             attacker.moveTo(target.position().add(-1,0,0));
             float health=target.getHealth();h.assertTrue(attacker.doHurtTarget(target),"An absorbed attack is still a real successful hit");
-            h.assertTrue(target.getHealth()==health-1F&&target.getAbsorptionAmount()<100,
-                    "R196 spends absorption and retains a one-point floor on an unblocked hit: "+kind);
+            h.assertTrue(target.getHealth()==health&&target.getAbsorptionAmount()<100,"The attack is fully absorbed: "+kind);
             h.assertTrue(Math.abs(travelToApex(h,target)-15)<.01,"A hit that consumes absorption still launches the player fifteen blocks: "+kind);
         }
         h.succeed();

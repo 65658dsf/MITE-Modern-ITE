@@ -156,7 +156,7 @@ public final class IteConfig {
         add(builder, "Item.Recipes", "iron_block_count_to_mithril", 2, 1D, 4D, "金属升级铁块消耗数量。输入铁块，产出1秘银锭；数量不超过本体铁块原生堆叠上限4。");
         add(builder, "Item.Recipes", "mithril_to_adamantium_cook_time", 9000, 1D, 100000000D, "金属升级炉秘银转艾德曼耗时（tick）。独立升级配方，要求相应热级燃料。");
         add(builder, "Item.Recipes", "mithril_block_count_to_adamantium", 1, 1D, 4D, "金属升级秘银块消耗数量。输入秘银块，产出1艾德曼锭；数量不超过本体原生堆叠上限4。");
-        add(builder, "Item.Enchantment", "all_protection_v_defence_fraction", 0.1D, 0D, 1D, "全套保护V额外减伤比例。四件护甲的普通或成长保护均达到 V 时，怪物渐进伤害在固定防护前减免，其他伤害在原生防御后减免。0.1 为 10%。");
+        add(builder, "Item.Enchantment", "all_protection_v_defence_fraction", 0.1D, 0D, 1D, "全套保护V额外减伤比例。四个正确护甲槽每件普通或成长保护至少V；在原生护甲与附魔结算后额外减伤，0.1为10%。");
         add(builder, "Entities", "bone_lord_tweak", true, 0D, 1D, "骷髅领主增强。控制本拓展为本体骷髅领主添加的增强；不关闭本体通用日期成长。");
         add(builder, "Entities", "infernal_creeper_boost", true, 0D, 1D, "地狱爬行者增强。控制本拓展添加的地狱爬行者增强，不改变独立黑色地狱爬行者身份。");
         add(builder, "Entities", "villager_wool_to_emerald_shard_count", 4, 1D, 64D, "羊毛换碎片所需羊毛数量。牧羊人羊毛收购改为绿宝石碎片，实际报价使用此数量。");

@@ -107,12 +107,12 @@ public final class IronGolemMeleeGameTests {
             site.hit(golem, site.player, 28F);
             setting.set(false);
             golem.tickCount = 20; ExtremeNativeMobs.tick(new EntityTickEvent.Post(golem));
-            site.hit(golem, site.player, 25F, 26F);
+            site.hit(golem, site.player, 26F);
             setting.set(true);
             golem.tickCount = 30; ExtremeNativeMobs.tick(new EntityTickEvent.Post(golem));
-            site.hit(golem, site.player, 28F, 30F);
+            site.hit(golem, site.player, 30F);
             h.assertTrue(golem.getAttributeBaseValue(Attributes.ATTACK_DAMAGE) == 25D,
-                    "Boost toggling changes the fixed incoming damage without rewriting native melee input");
+                    "The fixed base and the repeat bonus leave native melee input unchanged");
         }
         h.succeed();
     }
@@ -221,10 +221,6 @@ public final class IronGolemMeleeGameTests {
         }
 
         void hit(IronGolem attacker, LivingEntity target, float expected) {
-            hit(attacker, target, expected, expected);
-        }
-
-        void hit(IronGolem attacker, LivingEntity target, float expected, float expectedLoss) {
             stripDefenses(target);
             if (target == player) player.setHealth(200F);
             target.setPos(attacker.position().add(1D, 0D, 0D));
@@ -244,10 +240,10 @@ public final class IronGolemMeleeGameTests {
             helper.assertTrue(affected, "Native IronGolem.doHurtTarget must really damage its survival target rather than only broadcast a swing; nativeInput="
                     + attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) + " incomingEvents=" + incoming);
             helper.assertTrue(incoming.size() == 1 && Math.abs(incoming.getFirst() - expected) < .0001F,
-                    "The actual NeoForge incoming event sees fixed " + expected + " damage exactly once; observed=" + incoming);
-            helper.assertTrue(Math.abs(before - target.getHealth() - expectedLoss) < .0001F,
+                    "The actual NeoForge incoming event sees " + expected + " damage exactly once; observed=" + incoming);
+            helper.assertTrue(Math.abs(before - target.getHealth() - expected) < .0001F,
                     "Unarmored health loss includes the player's prior hit count. Expected="
-                            + expectedLoss + " actual=" + (before - target.getHealth()));
+                            + expected + " actual=" + (before - target.getHealth()));
             helper.assertTrue(!BetterMobCombat.attacking(attacker), "Native golem damage does not create a delayed weapon attack state");
         }
 

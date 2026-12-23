@@ -42,7 +42,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -179,7 +178,7 @@ public final class LegacyMechanicsGameTests {
             java.util.function.Consumer<LivingIncomingDamageEvent> cancel = event -> {
                 if (event.getEntity() == player) event.setCanceled(true);
             };
-            NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, cancel);
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LivingIncomingDamageEvent.class, cancel);
             try { h.assertValueEqual(meleeHit(first, player), 0F, "The hit is canceled"); }
             finally { NeoForge.EVENT_BUS.unregister(cancel); }
             h.assertValueEqual(count(player, first), 4, "Rejected hits never enter defense");
@@ -209,7 +208,9 @@ public final class LegacyMechanicsGameTests {
             h.assertValueEqual(meleeHit(zombie, player), 26F, "Hits at the old cap still count toward a stronger attack");
             player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").putInt(zombie.getStringUUID(), 1_000_000);
             equipIron(player);
-            h.assertValueEqual(meleeHit(zombie, player), 22F, "Even a maxed save caps at 30 before eight iron protection");
+            float capped = meleeHit(zombie, player);
+            h.assertValueEqual(capped, unsteppedHit(player, zombie.damageSources().mobAttack(zombie), 30F),
+                    "A maxed counter turns 20 into a normal 30-point hit before armor");
         } finally { level.setDayTime(previousDay); zombie.discard(); }
         h.succeed();
     }
@@ -240,12 +241,19 @@ public final class LegacyMechanicsGameTests {
                 float two = hit(player, sources.mobAttack(exempt), 2F);
                 h.assertTrue(one > 0 && one == two && count(player, exempt) == 0, "Dragons and slimes never build a combo");
             }
+            equipIron(player);
+            var arrowHit = sources.arrow(arrow, shooter);
+            h.assertValueEqual(hit(player, arrowHit, 5F), unsteppedHit(player, arrowHit, 7.5F),
+                    "A capped arrow goes through the same armor as a regular 7.5-point arrow");
+            var explosion = sources.explosion(shooter, shooter);
+            h.assertValueEqual(hit(player, explosion, 4F), unsteppedHit(player, explosion, 6F),
+                    "The explosion multiplier and armor apply to the combined damage once");
         } finally { level.setDayTime(previousDay); shooter.discard(); arrow.discard(); slime.discard(); dragon.discard(); }
         h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
-    public static void mobStepsUseFlatProtectionAndCanFullyBlock(GameTestHelper h) {
+    public static void mobStepsUseNormalArmorAndToughnessOnEveryHit(GameTestHelper h) {
         var level = h.getLevel();
         long previousDay = level.getDayTime();
         var zombie = EntityType.ZOMBIE.create(level);
@@ -255,30 +263,36 @@ public final class LegacyMechanicsGameTests {
             zombie.moveTo(player.position().add(1, 0, 0));
             var source = zombie.damageSources().mobAttack(zombie);
             equipIron(player);
-            h.assertValueEqual(hit(player, source, 12F), 4F, "Full iron provides eight flat protection points");
-            h.assertValueEqual(hit(player, source, 12F), 5F, "The entire second hit goes through protection once");
-            var armor = player.getAttribute(Attributes.ARMOR);
-            var extra = new AttributeModifier(ExtremeEnchantments.key("test_extra_armor"), 15D, AttributeModifier.Operation.ADD_VALUE);
-            armor.addTransientModifier(extra);
-            h.assertValueEqual(hit(player, source, 28F), 7F, "All fifteen bonus points survive the material conversion");
-            h.assertTrue(armor.removeModifier(extra.id()), "The actual armor modifiers remain intact");
-            boolean blocked = false, chipped = false;
-            for (int i = 0; i < 64 && !(blocked && chipped); i++) {
-                var attacker = EntityType.ZOMBIE.create(level);
-                attacker.moveTo(zombie.position());
-                player.getRandom().setSeed(12345L + i);
-                float loss = hit(player, attacker.damageSources().mobAttack(attacker), 8F);
-                h.assertTrue(loss == 0F || loss == 1F, "Equal protection either blocks fully or costs one point");
-                h.assertValueEqual(count(player, attacker), 1, "Protection cannot prevent advancing the count");
-                if (loss == 0F) {
-                    blocked = true;
-                    float health = player.getHealth();
-                    player.hurt(attacker.damageSources().mobAttack(attacker), 12F);
-                    h.assertValueEqual(health - player.getHealth(), 5F, "A full block clears lastHurt but keeps the step");
-                } else chipped = true;
-                attacker.discard();
-            }
-            h.assertTrue(blocked && chipped, "Both legacy armor outcomes occurred");
+            float first = hit(player, source, 12F);
+            h.assertValueEqual(first, unsteppedHit(player, source, 12F), "The first hit uses unchanged armor");
+            float second = hit(player, source, 12F);
+            h.assertValueEqual(second, unsteppedHit(player, source, 13F), "Armor mitigates the entire second hit");
+            h.assertTrue(first > 0F && second > first && second < first + 1F, "Armor mitigates part of the extra point");
+            player.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(12D);
+            float third = hit(player, source, 11F);
+            h.assertValueEqual(third, unsteppedHit(player, source, 13F), "Toughness applies to the entire hit");
+            h.assertTrue(third < second, "More toughness reduces damage for the same incoming amount");
+            h.assertValueEqual(count(player, zombie), 3, "Control hits do not advance the counter");
+        } finally { level.setDayTime(previousDay); zombie.discard(); }
+        h.succeed();
+    }
+
+    @GameTest(template="gear_empty",batch="ite_config")
+    public static void mobStepsRespectFractionalDamageAndAbsorption(GameTestHelper h) {
+        var level = h.getLevel();
+        long previousDay = level.getDayTime();
+        var zombie = EntityType.ZOMBIE.create(level);
+        try (var session = new Session(h)) {
+            level.setDayTime(6000L);
+            var player = session.player;
+            zombie.moveTo(player.position().add(1, 0, 0));
+            var source = zombie.damageSources().mobAttack(zombie);
+            h.assertValueEqual(hit(player, source, .25F), .25F, "A fractional first hit has no damage floor");
+            h.assertValueEqual(hit(player, source, .25F), .375F, "The cap also applies below one health point");
+            player.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20D);
+            player.setAbsorptionAmount(20F);
+            h.assertValueEqual(hit(player, source, 8F), 0F, "Absorption can cover the entire stepped hit");
+            h.assertValueEqual(player.getAbsorptionAmount(), 10F, "Absorption takes the base and bonus exactly once");
         } finally { level.setDayTime(previousDay); zombie.discard(); }
         h.succeed();
     }
@@ -307,18 +321,21 @@ public final class LegacyMechanicsGameTests {
             var enchants = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
             for (var piece : player.getArmorSlots()) piece.enchant(enchants.getHolderOrThrow(Enchantments.PROTECTION), 5);
             player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 0));
-            // 28 + 2 prior attacks, then 10% full-set reduction, 13 iron Protection V and 5 Resistance.
-            h.assertValueEqual(hit(player, source, 28F), 9F, "No second percentage-based mitigation");
+            float protectedHit = hit(player, source, 28F);
+            h.assertValueEqual(protectedHit, unsteppedHit(player, source, 30F),
+                    "Full Protection V and Resistance apply to the combined hit as usual");
             var weapon = new ItemStack(Items.IRON_SWORD);
             weapon.enchant(enchants.getHolderOrThrow(R196Enchantments.key("piercing")), 2);
             zombie.setItemInHand(InteractionHand.MAIN_HAND, weapon);
-            h.assertValueEqual(hit(player, source, 27F), 11F, "Piercing removes two protection points exactly once");
+            float pierced = hit(player, source, 27F);
+            h.assertValueEqual(pierced, unsteppedHit(player, source, 30F), "Piercing uses the normal armor calculation");
+            h.assertTrue(pierced > protectedHit, "Piercing reduces the armor available to mitigate the hit");
         } finally { level.setDayTime(previousDay); zombie.discard(); }
         h.succeed();
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
-    public static void fractionalCooldownDifferencesAdvanceTheCountWithoutHurting(GameTestHelper h) {
+    public static void mobStepsRetainNativeFractionalCooldownDifferences(GameTestHelper h) {
         var level = h.getLevel();
         long previousDay = level.getDayTime();
         var zombie = EntityType.ZOMBIE.create(level);
@@ -330,12 +347,13 @@ public final class LegacyMechanicsGameTests {
             h.assertValueEqual(hit(player, source, 12F), 12F, "Baseline attack");
             float health = player.getHealth();
             player.hurt(source, 11.5F); // 12.5 - 12
+            h.assertValueEqual(health - player.getHealth(), .5F, "The cooldown accepts fractional differences");
             player.hurt(source, 11F);   // 13 - 12.5
             player.hurt(source, 9F);    // 12 <= 13
-            h.assertValueEqual(player.getHealth(), health, "Neither sub-point differences nor weaker attacks deal damage");
+            h.assertValueEqual(health - player.getHealth(), 1F, "The next half point applies and the weaker attack is ignored");
             h.assertValueEqual(count(player, zombie), 4, "All three hits counted before the cooldown check");
             player.hurt(source, 10F);   // 14 - 13
-            h.assertValueEqual(health - player.getHealth(), 1F, "Exactly one point passes the threshold");
+            h.assertValueEqual(health - player.getHealth(), 2F, "Only the remaining difference applies");
         } finally { level.setDayTime(previousDay); zombie.discard(); }
         h.succeed();
     }
@@ -533,6 +551,13 @@ public final class LegacyMechanicsGameTests {
             }
         }
         h.succeed();
+    }
+
+    private static float unsteppedHit(ServerPlayer player, DamageSource source, float amount) {
+        try (var config = new ConfigRestore()) {
+            config.set("stepped_mob_damage_progress_max", 0D);
+            return hit(player, source, amount);
+        }
     }
 
     private static int count(ServerPlayer player, Mob mob) {

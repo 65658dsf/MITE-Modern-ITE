@@ -464,10 +464,7 @@ public final class IteItemGameTests {
         }finally{NeoForge.EVENT_BUS.unregister(observer);attacker.discard();}
         h.assertTrue(incoming.size()==1&&incoming.getFirst()==damage,
                 "The native incoming event sees exactly the requested damage once: "+incoming);
-        float loss=health-player.getHealth();
-        h.assertTrue(loss==0F||loss==1F,"Vibranium can fully block the training hit or leave one point of damage");
-        h.assertValueEqual(player.getPersistentData().getCompound("modern_ite:stepped_mobs_v1").getInt(attacker.getStringUUID()),
-                1,"The training hit enters armor processing once even when fully blocked");
+        h.assertTrue(player.getHealth()<health,"The accepted native hit really loses health after armor mitigation");
     }
 
     @GameTest(template="gear_empty",batch="ite_config")
