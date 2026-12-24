@@ -192,7 +192,7 @@ public final class SourceCraftingGameTests {
     }
 
     @GameTest(template = "gear_empty")
-    public static void forgingTablesRequireTheirOwnWorkbenchForPreviewAndProduction(GameTestHelper h) {
+    public static void forgingTablesAcceptTheirMinimumWorkbenchAndHigherTiers(GameTestHelper h) {
         var level = h.getLevel();
         var pages = WorkbenchJeiRecipes.index(level).recipes();
         try (Session session = new Session(h, true)) {
@@ -202,10 +202,14 @@ public final class SourceCraftingGameTests {
                 var recipe = level.getRecipeManager().byKey(id).orElseThrow().value();
                 var benchId = MiteWorkbenches.TABLES.get(material).getId().toString();
                 h.assertValueEqual(TimedCraftingRecipes.get(id).requiredBench(), material, "The manufacturing rule matches " + id);
-                h.assertValueEqual(pages.stream().filter(p -> p.output().is(item)).map(p -> p.workstationId()).toList(),
-                        List.of(benchId), "Only the matching workbench lists " + id);
-                h.assertValueEqual(WorkbenchJeiRecipes.categoryCatalysts(benchId), List.of(benchId),
-                        "The JEI sidebar names the exact bench for " + id);
+                float minimum = WorkbenchRules.materialCapacity(material);
+                var expectedBenches = MiteWorkbenches.TABLES.entrySet().stream()
+                        .filter(bench -> WorkbenchRules.materialCapacity(bench.getKey()) >= minimum)
+                        .map(bench -> bench.getValue().getId().toString()).sorted().toList();
+                h.assertValueEqual(pages.stream().filter(p -> p.output().is(item)).map(p -> p.workstationId()).sorted().toList(),
+                        expectedBenches, "Every eligible workbench lists " + id);
+                h.assertValueEqual(WorkbenchJeiRecipes.categoryWorkstations(benchId).stream().sorted().toList(),
+                        expectedBenches, "The JEI sidebar lists all eligible benches for " + id);
                 for (var bench : MiteWorkbenches.TABLES.entrySet()) {
                     session.clear();
                     level.setBlockAndUpdate(session.table, bench.getValue().get().defaultBlockState());
@@ -214,8 +218,8 @@ public final class SourceCraftingGameTests {
                         if (!ingredient.isEmpty()) session.grid.setItem(slot, ingredient.getItems()[0].copy());
                     }
                     session.menu.slotsChanged(session.grid);
-                    if (bench.getKey().equals(material)) {
-                        h.assertTrue(session.menu.getSlot(0).getItem().is(item), "Matching bench previews " + id);
+                    if (WorkbenchRules.materialCapacity(bench.getKey()) >= minimum) {
+                        h.assertTrue(session.menu.getSlot(0).getItem().is(item), bench.getKey() + " previews " + id);
                         session.menu.clicked(0, 0, ClickType.PICKUP, session.player);
                         session.finishBatch(0, item, 1);
                         h.assertTrue(session.grid.isEmpty(), "One complete batch pays for the table");

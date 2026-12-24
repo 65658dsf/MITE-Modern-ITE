@@ -42,9 +42,9 @@ public final class ForgeJeiRecipesGameTests {
             Map.of("minecraft:gold_ingot", 1, "mite:mithril_ingot", 1, "minecraft:redstone", 1, "modern_ite:mithril_enhance_stone", 1),
             Map.of("minecraft:gold_ingot", 2, "mite:mithril_ingot", 1, "minecraft:redstone", 2, "modern_ite:mithril_enhance_stone", 1),
             Map.of("minecraft:gold_ingot", 2, "mite:mithril_ingot", 2, "minecraft:redstone_block", 1, "modern_ite:mithril_enhance_stone", 1),
-            Map.of("minecraft:ghast_tear", 1, "mite:adamantium_ingot", 1, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1, "minecraft:netherite_scrap", 1),
-            Map.of("minecraft:ghast_tear", 2, "mite:adamantium_ingot", 1, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1, "minecraft:netherite_scrap", 2),
-            Map.of("minecraft:ghast_tear", 2, "mite:adamantium_ingot", 2, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1, "minecraft:netherite_scrap", 3));
+            Map.of("minecraft:ghast_tear", 1, "mite:adamantium_ingot", 1, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1),
+            Map.of("minecraft:ghast_tear", 2, "mite:adamantium_ingot", 1, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1),
+            Map.of("minecraft:ghast_tear", 2, "mite:adamantium_ingot", 2, "mite:mithril_ingot", 2, "modern_ite:adamantium_enhance_stone", 1));
 
     private ForgeJeiRecipesGameTests() {}
 

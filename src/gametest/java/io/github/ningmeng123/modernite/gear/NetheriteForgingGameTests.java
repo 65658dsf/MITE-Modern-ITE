@@ -57,7 +57,7 @@ public final class NetheriteForgingGameTests {
     }
 
     @GameTest(template = "gear_empty")
-    public static void highGradeScrapsAreAtomicAndPaidOnSuccessAndFailureAfterReload(GameTestHelper h) {
+    public static void highGradeForgingNeitherRequiresNorConsumesScrapsAfterReload(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(pos, ExtremeGear.FORGES.get(3).get().defaultBlockState());
         var station = ((GearStationEntity)h.getLevel().getBlockEntity(pos)).openInventory();
@@ -68,7 +68,7 @@ public final class NetheriteForgingGameTests {
             for (boolean success : new boolean[]{false, true}) {
                 station.clearContent();
                 var materials = ForgeJeiRecipes.materials(grade, universal);
-                h.assertValueEqual(materials.size(), 5, "Each high-grade recipe fits the five physical material slots");
+                h.assertValueEqual(materials.size(), 4, "High-grade forging lists only four materials");
                 for (int slot = 0; slot < materials.size(); slot++)
                     station.setItem(slot, materials.get(slot).copyWithCount(materials.get(slot).getCount() + 1));
                 ItemStack target = new ItemStack(MiteTools.get("vibranium_sword"));
@@ -78,19 +78,17 @@ public final class NetheriteForgingGameTests {
                 station.setItem(5, target);
                 station.setItem(6, new ItemStack(MiteTools.get("vibranium_axe")));
                 station.setItem(7, new ItemStack(MiteTools.get("vibranium_war_hammer")));
-                h.assertTrue(station.getItem(4).is(Items.NETHERITE_SCRAP)
-                        && materials.get(4).getCount() == grade - 6, "The three new scrap costs are one, two and three");
                 h.assertTrue(station.canStart() && ForgeRecipes.usesUniversal(station) == universal,
-                        "Both displayed stone modes retain their correct native eligibility");
-                ItemStack scraps = station.getItem(4).copy();
-                station.getItem(4).setCount(grade - 7);
+                        "Both stone types allow forging without netherite scrap");
+                station.setItem(4, new ItemStack(Items.NETHERITE_SCRAP, 3));
+                ItemStack stone = station.removeItemNoUpdate(3);
                 var before = new ArrayList<ItemStack>();
                 for (int slot = 0; slot < 5; slot++) before.add(station.getItem(slot).copy());
                 h.assertTrue(!station.canStart() && !ForgeRecipes.consume(station, true),
-                        "A missing scrap blocks even a universal-stone payment");
+                        "Netherite scrap cannot substitute for a missing enhancement stone");
                 for (int slot = 0; slot < 5; slot++) h.assertTrue(ItemStack.matches(before.get(slot), station.getItem(slot)),
                         "A failed allocation leaves every supplied material untouched");
-                station.setItem(4, scraps);
+                station.setItem(3, stone);
                 h.assertTrue(menu.clickMenuButton(player, 0) && station.running(),
                         "The normal server menu button starts the fully paid high-grade operation");
                 var saved = station.save(h.getLevel().registryAccess());
@@ -102,8 +100,10 @@ public final class NetheriteForgingGameTests {
                     station.tick();
                 h.assertTrue(!station.running() && station.data.get(3) == (success ? 2 : 3),
                         "Reload preserves the chosen terminal outcome through the real server tick");
-                for (int slot = 0; slot < 5; slot++) h.assertValueEqual(station.getItem(slot).getCount(), 1,
+                for (int slot = 0; slot < materials.size(); slot++) h.assertValueEqual(station.getItem(slot).getCount(), 1,
                         "Success and failure each charge one complete recipe and preserve the surplus unit");
+                h.assertTrue(ItemStack.matches(before.get(4), station.getItem(4)),
+                        "Neither success nor failure consumes spare netherite scrap");
                 h.assertValueEqual(station.getItem(6).getDamageValue(), GearMath.axeCost(grade) / (success ? 1 : 2),
                         "The high-grade payment retains existing axe wear");
                 h.assertValueEqual(station.getItem(7).getDamageValue(), GearMath.hammerCost(grade) / (success ? 1 : 2),
